@@ -1,10 +1,12 @@
 package model;
 
+import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 
 import java.util.Scanner;
 
 @SuperBuilder
+@ToString(callSuper = true)
 public class Computer extends Product implements Configurable {
     private Processor processor;
     private Ram ram;
