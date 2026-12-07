@@ -3,6 +3,7 @@ package model;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 
 import java.util.ArrayList;
@@ -12,6 +13,7 @@ import java.util.Scanner;
 @SuperBuilder
 @Getter
 @Setter
+@ToString(callSuper = true)
 public class Smartphone extends Product implements Configurable{
     private PhoneColor color;
     private BatteryCapacity batteryCapacity;
