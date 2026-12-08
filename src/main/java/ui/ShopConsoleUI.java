@@ -1,5 +1,6 @@
 package ui;
 
+import exception.*;
 import lombok.RequiredArgsConstructor;
 import model.Cart;
 import model.Customer;
@@ -37,8 +38,13 @@ public class ShopConsoleUI {
                     }
                     default -> System.out.println("Invalid option. Please choose 0-5.");
                 }
+            } catch (ProductNotFoundException | OutOfStockException | OrderProcessingException
+                     | InvalidQuantityException | DuplicateProductException e) {
+                System.out.println("Shop error: " + e.getMessage());
+            } catch (NumberFormatException e) {
+                System.out.println("Input error: Please enter a valid number.");
             } catch (Exception e) {
-                System.out.println("Error: " + e.getMessage());
+                System.out.println("Unexpected error: " + e.getMessage());
             }
         }
     }
@@ -59,7 +65,7 @@ public class ShopConsoleUI {
         System.out.print("Enter product ID: ");
         long productId = Long.parseLong(scanner.nextLine().trim());
         Product product = productManager.getProductById(productId)
-                .orElseThrow(() -> new IllegalArgumentException("Product with ID " + productId + " not found."));
+                .orElseThrow(() -> new ProductNotFoundException(productId));
         System.out.print("Enter quantity: ");
         int quantity = Integer.parseInt(scanner.nextLine().trim());
         cart.addProduct(product, quantity);

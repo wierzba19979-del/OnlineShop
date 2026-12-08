@@ -1,5 +1,7 @@
 package service;
 
+import exception.DuplicateProductException;
+import exception.ProductNotFoundException;
 import model.Product;
 
 import java.math.BigDecimal;
@@ -13,7 +15,7 @@ public class ProductManager {
             throw new IllegalArgumentException("Product cannot be null.");
         }
         if(products.containsKey(product.getId())){
-            throw new IllegalArgumentException("Product with ID " + product.getId() + " already exists.");
+            throw new DuplicateProductException(product.getId());
         }
         products.put(product.getId(), product);
     }
@@ -24,7 +26,7 @@ public class ProductManager {
 
     public void updateProduct(long id, String newName, BigDecimal newPrice, int newQuantity) {
         Product existingProduct = getProductById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Product with ID " + id + " not found."));
+                .orElseThrow(() -> new ProductNotFoundException(id));
         existingProduct.setName(newName);
         existingProduct.setPrice(newPrice);
         existingProduct.setAvailableQuantity(newQuantity);
