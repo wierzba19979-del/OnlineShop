@@ -1,5 +1,9 @@
 package model;
 
+import exception.InvalidQuantityException;
+import exception.OrderProcessingException;
+import exception.OutOfStockException;
+import exception.ProductNotFoundException;
 import lombok.Getter;
 
 import java.math.BigDecimal;
@@ -13,27 +17,25 @@ public class Cart {
 
     public void addProduct(Product product, int quantity) {
         if (product == null) {
-            throw new IllegalArgumentException("Product cannot be null.");
+            throw new ProductNotFoundException();
         }
         if (quantity <= 0) {
-            throw new IllegalArgumentException("Quantity must be greater than 0.");
-        }
-        if (product.getAvailableQuantity() < quantity) {
-            throw new IllegalArgumentException("Not enough stock for product: " + product.getName());
-        }
-        if (product instanceof Configurable configurableProduct) {
-            configurableProduct.configure();
+            throw new InvalidQuantityException(quantity);
         }
         Optional<CartItem> existingItem = items.stream()
                 .filter(item -> item.getProduct().getId() == product.getId())
                 .findFirst();
+        int totalRequestedQuantity = existingItem
+                .map(item -> item.getQuantity() + quantity)
+                .orElse(quantity);
+        if (product.getAvailableQuantity() < totalRequestedQuantity) {
+            throw new OutOfStockException(product.getName(), product.getAvailableQuantity(), totalRequestedQuantity);
+        }
+        if (product instanceof Configurable configurableProduct) {
+            configurableProduct.configure();
+        }
         if (existingItem.isPresent()) {
-            CartItem item = existingItem.get();
-            int newQuantity = item.getQuantity() + quantity;
-            if (product.getAvailableQuantity() < newQuantity) {
-                throw new IllegalArgumentException("Not enough stock to add more of: " + product.getName());
-            }
-            item.setQuantity(newQuantity);
+            existingItem.get().setQuantity(totalRequestedQuantity);
         } else {
             items.add(new CartItem(product, quantity));
         }
@@ -51,10 +53,10 @@ public class Cart {
         CartItem item = items.stream()
                 .filter(i -> i.getProduct().getId() == productId)
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Product not found in cart."));
-
-        if (item.getProduct().getAvailableQuantity() < newQuantity) {
-            throw new IllegalArgumentException("Not enough stock available.");
+                .orElseThrow(() -> new ProductNotFoundException(productId));
+        Product product = item.getProduct();
+        if (product.getAvailableQuantity() < newQuantity) {
+            throw new OutOfStockException(product.getName(), product.getAvailableQuantity(), newQuantity);
         }
         item.setQuantity(newQuantity);
     }
@@ -85,12 +87,12 @@ public class Cart {
 
     public Order placeOrder(long orderId, Customer customer) {
         if (items.isEmpty()) {
-            throw new IllegalStateException("Cannot place order: cart is empty.");
+            throw OrderProcessingException.emptyCart();
         }
         for (CartItem item : items) {
             Product product = item.getProduct();
             if (product.getAvailableQuantity() < item.getQuantity()) {
-                throw new IllegalStateException("Insufficient stock for: " + product.getName());
+                throw new OutOfStockException(product.getName(), product.getAvailableQuantity(), item.getQuantity());
             }
             product.setAvailableQuantity(product.getAvailableQuantity() - item.getQuantity());
         }

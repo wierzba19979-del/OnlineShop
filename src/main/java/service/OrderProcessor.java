@@ -1,5 +1,6 @@
 package service;
 
+import exception.OrderProcessingException;
 import lombok.RequiredArgsConstructor;
 import model.Order;
 import model.OrderStatus;
@@ -14,13 +15,13 @@ public class OrderProcessor {
 
     public void processOrder(Order order) {
         if (order == null) {
-            throw new IllegalArgumentException("Order cannot be null.");
+            throw OrderProcessingException.nullOrder();
         }
         if (order.getItems() == null || order.getItems().isEmpty()) {
-            throw new IllegalStateException("Cannot process an empty order.");
+            throw OrderProcessingException.emptyOrder();
         }
         if (order.getStatus() != OrderStatus.NEW) {
-            throw new IllegalStateException("Order #" + order.getId() + " has already been processed or cancelled.");
+            throw OrderProcessingException.invalidStatus(order.getId());
         }
         order.setStatus(OrderStatus.PROCESSED);
         processedOrders.add(order);
