@@ -6,6 +6,7 @@ import lombok.ToString;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,5 +34,9 @@ public class Order {
         this.totalAmount = totalAmount;
         this.orderDate = LocalDateTime.now();
         this.status = OrderStatus.NEW;
+    }
+
+    public String getFormattedOrderDate() {
+        return orderDate.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
     }
 }
