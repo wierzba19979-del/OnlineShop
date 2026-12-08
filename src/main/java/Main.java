@@ -1,0 +1,41 @@
+import model.Computer;
+import model.Electronics;
+import model.Smartphone;
+import service.InvoiceGenerator;
+import service.OrderProcessor;
+import service.ProductManager;
+import ui.ShopConsoleUI;
+
+import java.math.BigDecimal;
+
+public class Main {
+    public static void main(String[] args) {
+        ProductManager productManager = new ProductManager();
+        InvoiceGenerator invoiceGenerator = new InvoiceGenerator();
+        OrderProcessor orderProcessor = new OrderProcessor(invoiceGenerator);
+
+        productManager.addProduct(Computer.builder()
+                .id(1L)
+                .name("Dell XPS 15")
+                .price(new BigDecimal("4500.00"))
+                .availableQuantity(5)
+                .build());
+
+        productManager.addProduct(Smartphone.builder()
+                .id(2L)
+                .name("Samsung Galaxy S24")
+                .price(new BigDecimal("3000.00"))
+                .availableQuantity(10)
+                .build());
+
+        productManager.addProduct(Electronics.builder()
+                .id(3L)
+                .name("Sony WH-1000XM5")
+                .price(new BigDecimal("1299.00"))
+                .availableQuantity(15)
+                .build());
+
+        ShopConsoleUI consoleUI = new ShopConsoleUI(productManager, orderProcessor);
+        consoleUI.start();
+    }
+}
