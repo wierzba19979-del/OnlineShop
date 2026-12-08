@@ -24,7 +24,7 @@ public class OrderProcessor {
         }
         order.setStatus(OrderStatus.PROCESSED);
         processedOrders.add(order);
-        System.out.println("Order #" + order.getId() + " processed successfully for customer: "
+        System.out.println("Order #" + order.getId() + " placed at: " + order.getFormattedOrderDate() + " processed successfully for customer: "
                 + order.getCustomer().getFullName());
         invoiceGenerator.printInvoice(order);
     }
