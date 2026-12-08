@@ -83,7 +83,7 @@ public class Cart {
         System.out.println("Total: " + calculateTotal() + " PLN\n");
     }
 
-    public void placeOrder() {
+    public Order placeOrder(long orderId, Customer customer) {
         if (items.isEmpty()) {
             throw new IllegalStateException("Cannot place order: cart is empty.");
         }
@@ -94,7 +94,9 @@ public class Cart {
             }
             product.setAvailableQuantity(product.getAvailableQuantity() - item.getQuantity());
         }
-        System.out.println("Order placed successfully! Total paid: " + calculateTotal() + " PLN");
+        Order order = new Order(orderId, customer, items, calculateTotal());
+        System.out.println("Order #" + orderId + " placed successfully! Total paid: " + order.getTotalAmount() + " PLN");
         clear();
+        return order;
     }
 }
