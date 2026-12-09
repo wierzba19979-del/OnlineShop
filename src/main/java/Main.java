@@ -2,7 +2,9 @@ import model.Computer;
 import model.Electronics;
 import model.Smartphone;
 import repository.FileOrderRepository;
+import repository.InMemoryProductRepository;
 import repository.OrderRepository;
+import repository.ProductRepository;
 import service.InvoiceGenerator;
 import service.OrderProcessor;
 import service.ProductManager;
@@ -12,7 +14,8 @@ import java.math.BigDecimal;
 
 public class Main {
     public static void main(String[] args) {
-        ProductManager productManager = new ProductManager();
+        ProductRepository productRepository = new InMemoryProductRepository();
+        ProductManager productManager = new ProductManager(productRepository);
         InvoiceGenerator invoiceGenerator = new InvoiceGenerator();
         OrderRepository orderRepository = new FileOrderRepository("orders.txt");
         OrderProcessor orderProcessor = new OrderProcessor(invoiceGenerator, orderRepository);

@@ -2,50 +2,54 @@ package service;
 
 import exception.DuplicateProductException;
 import exception.ProductNotFoundException;
+import lombok.RequiredArgsConstructor;
 import model.Product;
+import repository.ProductRepository;
 
 import java.math.BigDecimal;
 import java.util.*;
 
+@RequiredArgsConstructor
 public class ProductManager {
-    private final Map<Long, Product> products = new HashMap<>();
+    private final ProductRepository productRepository;
 
-    public void addProduct(Product product){
-        if(product == null){
+    public void addProduct(Product product) {
+        if (product == null) {
             throw new IllegalArgumentException("Product cannot be null.");
         }
-        if(products.containsKey(product.getId())){
+        if (!productRepository.saveIfAbsent(product)) {
             throw new DuplicateProductException(product.getId());
         }
-        products.put(product.getId(), product);
     }
 
-    public boolean removeProduct(long id){
-        return products.remove(id) != null;
+    public void removeProduct(long id) {
+        if (!productRepository.deleteById(id)) {
+            throw new ProductNotFoundException(id);
+        }
     }
 
     public void updateProduct(long id, String newName, BigDecimal newPrice, int newQuantity) {
-        Product existingProduct = getProductById(id)
+        if (newName == null || newName.isBlank()) {
+            throw new IllegalArgumentException("Product name cannot be empty.");
+        }
+        if (newPrice == null || newPrice.signum() < 0) {
+            throw new IllegalArgumentException("Product price cannot be negative.");
+        }
+        if (newQuantity < 0) {
+            throw new IllegalArgumentException("Available quantity cannot be negative.");
+        }
+        Product product = productRepository.findById(id)
                 .orElseThrow(() -> new ProductNotFoundException(id));
-        existingProduct.setName(newName);
-        existingProduct.setPrice(newPrice);
-        existingProduct.setAvailableQuantity(newQuantity);
+        product.setName(newName);
+        product.setPrice(newPrice);
+        product.setAvailableQuantity(newQuantity);
     }
 
     public Optional<Product> getProductById(long id) {
-        return Optional.ofNullable(products.get(id));
+        return productRepository.findById(id);
     }
 
     public List<Product> getAllProducts() {
-        return new ArrayList<>(products.values());
-    }
-
-    public void displayAllProducts() {
-        if (products.isEmpty()) {
-            System.out.println("No products available in the shop.");
-            return;
-        }
-        System.out.println("=== Available Products ===");
-        products.values().forEach(System.out::println);
+        return productRepository.findAll();
     }
 }
