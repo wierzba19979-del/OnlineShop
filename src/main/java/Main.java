@@ -1,6 +1,8 @@
 import model.Computer;
 import model.Electronics;
 import model.Smartphone;
+import repository.FileOrderRepository;
+import repository.OrderRepository;
 import service.InvoiceGenerator;
 import service.OrderProcessor;
 import service.ProductManager;
@@ -12,7 +14,8 @@ public class Main {
     public static void main(String[] args) {
         ProductManager productManager = new ProductManager();
         InvoiceGenerator invoiceGenerator = new InvoiceGenerator();
-        OrderProcessor orderProcessor = new OrderProcessor(invoiceGenerator);
+        OrderRepository orderRepository = new FileOrderRepository("orders.txt");
+        OrderProcessor orderProcessor = new OrderProcessor(invoiceGenerator, orderRepository);
 
         productManager.addProduct(Computer.builder()
                 .id(1L)

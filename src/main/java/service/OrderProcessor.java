@@ -4,6 +4,7 @@ import exception.OrderProcessingException;
 import lombok.RequiredArgsConstructor;
 import model.Order;
 import model.OrderStatus;
+import repository.OrderRepository;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,6 +13,7 @@ import java.util.List;
 public class OrderProcessor {
     private final List<Order> processedOrders = new ArrayList<>();
     private final InvoiceGenerator invoiceGenerator;
+    private final OrderRepository orderRepository;
 
     public void processOrder(Order order) {
         if (order == null) {
@@ -25,6 +27,7 @@ public class OrderProcessor {
         }
         order.setStatus(OrderStatus.PROCESSED);
         processedOrders.add(order);
+        orderRepository.save(order);
         System.out.println("Order #" + order.getId() + " placed at: " + order.getFormattedOrderDate() + " processed successfully for customer: "
                 + order.getCustomer().getFullName());
         invoiceGenerator.printInvoice(order);
