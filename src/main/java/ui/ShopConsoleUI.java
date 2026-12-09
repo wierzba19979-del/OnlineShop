@@ -9,6 +9,7 @@ import model.Product;
 import service.OrderProcessor;
 import service.ProductManager;
 
+import java.util.List;
 import java.util.Scanner;
 
 @RequiredArgsConstructor
@@ -27,7 +28,7 @@ public class ShopConsoleUI {
             String choice = scanner.nextLine().trim();
             try {
                 switch (choice) {
-                    case "1" -> productManager.displayAllProducts();
+                    case "1" -> printProducts();
                     case "2" -> handleAddToCart();
                     case "3" -> cart.viewCart();
                     case "4" -> handleRemoveFromCart();
@@ -60,8 +61,18 @@ public class ShopConsoleUI {
         System.out.print("Choose an option: ");
     }
 
+    private void printProducts() {
+        List<Product> products = productManager.getAllProducts();
+        if (products.isEmpty()) {
+            System.out.println("No products available in the shop.");
+            return;
+        }
+        System.out.println("=== Available Products ===");
+        products.forEach(System.out::println);
+    }
+
     private void handleAddToCart() {
-        productManager.displayAllProducts();
+        printProducts();
         System.out.print("Enter product ID: ");
         long productId = Long.parseLong(scanner.nextLine().trim());
         Product product = productManager.getProductById(productId)
@@ -103,4 +114,3 @@ public class ShopConsoleUI {
         orderProcessor.processOrder(order);
     }
 }
-
