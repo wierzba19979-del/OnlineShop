@@ -18,7 +18,6 @@ public class ShopConsoleUI {
     private final OrderProcessor orderProcessor;
     private final Cart cart = new Cart();
     private final Scanner scanner = new Scanner(System.in);
-    private long nextOrderId = 1L;
 
     public void start() {
         boolean running = true;
@@ -110,7 +109,7 @@ public class ShopConsoleUI {
         System.out.print("Shipping address: ");
         String address = scanner.nextLine().trim();
         Customer customer = new Customer(fullName, email, address);
-        Order order = cart.placeOrder(nextOrderId++, customer);
+        Order order = cart.placeOrder(customer);
         orderProcessor.processOrder(order);
     }
 }

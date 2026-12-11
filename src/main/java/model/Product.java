@@ -1,5 +1,6 @@
 package model;
 
+import exception.OutOfStockException;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
@@ -18,4 +19,11 @@ public abstract class Product {
     private String name;
     private BigDecimal price;
     private int availableQuantity;
+
+    public synchronized void decreaseStock(int quantity) {
+        if (this.availableQuantity < quantity) {
+            throw new OutOfStockException(this.name, this.availableQuantity, quantity);
+        }
+        this.availableQuantity -= quantity;
+    }
 }
