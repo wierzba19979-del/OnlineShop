@@ -9,11 +9,15 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Getter
 @Setter
 @ToString
 public class Order {
+    private static final AtomicLong ID_GENERATOR = new AtomicLong(1);
+    public static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
     private final long id;
     private final Customer customer;
     private final List<CartItem> items;
@@ -21,14 +25,14 @@ public class Order {
     private final LocalDateTime orderDate;
     private OrderStatus status;
 
-    public Order(long id, Customer customer, List<CartItem> items, BigDecimal totalAmount) {
+    public Order(Customer customer, List<CartItem> items, BigDecimal totalAmount) {
         if (customer == null) {
             throw new IllegalArgumentException("Customer cannot be null.");
         }
         if (items == null || items.isEmpty()) {
             throw new IllegalArgumentException("Order items cannot be empty.");
         }
-        this.id = id;
+        this.id = ID_GENERATOR.getAndIncrement();
         this.customer = customer;
         this.items = new ArrayList<>(items);
         this.totalAmount = totalAmount;
@@ -37,6 +41,6 @@ public class Order {
     }
 
     public String getFormattedOrderDate() {
-        return orderDate.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        return orderDate.format(DATE_FORMATTER);
     }
 }

@@ -85,19 +85,15 @@ public class Cart {
         System.out.println("Total: " + calculateTotal() + " PLN\n");
     }
 
-    public Order placeOrder(long orderId, Customer customer) {
+    public Order placeOrder(Customer customer) {
         if (items.isEmpty()) {
             throw OrderProcessingException.emptyCart();
         }
         for (CartItem item : items) {
-            Product product = item.getProduct();
-            if (product.getAvailableQuantity() < item.getQuantity()) {
-                throw new OutOfStockException(product.getName(), product.getAvailableQuantity(), item.getQuantity());
-            }
-            product.setAvailableQuantity(product.getAvailableQuantity() - item.getQuantity());
+            item.getProduct().decreaseStock(item.getQuantity());
         }
-        Order order = new Order(orderId, customer, items, calculateTotal());
-        System.out.println("Order #" + orderId + " placed successfully! Total paid: " + order.getTotalAmount() + " PLN");
+        Order order = new Order(customer, items, calculateTotal());
+        System.out.println("Order #" + order.getId() + " placed successfully! Total paid: " + order.getTotalAmount() + " PLN");
         clear();
         return order;
     }
