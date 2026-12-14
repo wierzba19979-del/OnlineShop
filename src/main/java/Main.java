@@ -1,21 +1,25 @@
 import model.Computer;
 import model.Electronics;
 import model.Smartphone;
-import repository.FileOrderRepository;
-import repository.InMemoryProductRepository;
-import repository.OrderRepository;
-import repository.ProductRepository;
+import repository.*;
 import service.InvoiceGenerator;
 import service.OrderProcessor;
 import service.ProductManager;
 import ui.ShopConsoleUI;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public class Main {
     public static void main(String[] args) {
-        ProductRepository productRepository = new InMemoryProductRepository();
-        ProductManager productManager = new ProductManager(productRepository);
+        ComputerRepository computerRepository = new ComputerRepository();
+        SmartphoneRepository smartphoneRepository = new SmartphoneRepository();
+        ElectronicsRepository electronicsRepository = new ElectronicsRepository();
+        ProductManager productManager = new ProductManager(List.of(
+                computerRepository,
+                smartphoneRepository,
+                electronicsRepository
+        ));
         InvoiceGenerator invoiceGenerator = new InvoiceGenerator();
         OrderRepository orderRepository = new FileOrderRepository("orders.txt");
         OrderProcessor orderProcessor = new OrderProcessor(invoiceGenerator, orderRepository);
