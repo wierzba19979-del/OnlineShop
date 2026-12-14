@@ -5,11 +5,17 @@ import model.Product;
 import java.util.List;
 import java.util.Optional;
 
-public interface ProductRepository {
-    void save(Product product);
-    boolean saveIfAbsent(Product product);
-    Optional<Product> findById(long id);
-    List<Product> findAll();
+public interface ProductRepository<T extends Product> {
+    Class<T> getProductType();
+
+    void save(T product);
+
+    boolean saveIfAbsent(T product);
+
+    Optional<T> findById(long id);
+
+    List<T> findAll();
+
     boolean deleteById(long id);
 }
 
