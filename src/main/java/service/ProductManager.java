@@ -1,7 +1,9 @@
 package service;
 
 import exception.DuplicateProductException;
+import exception.OutOfStockException;
 import exception.ProductNotFoundException;
+import model.CartItem;
 import model.Product;
 import repository.ProductRepository;
 
@@ -55,7 +57,7 @@ public class ProductManager {
             throw new IllegalArgumentException("Product name cannot be empty.");
         }
         if (newPrice == null || newPrice.signum() <= 0) {
-            throw new IllegalArgumentException("Product price cannot be negative.");
+            throw new IllegalArgumentException("Product price must be positive.");
         }
         if (newQuantity < 0) {
             throw new IllegalArgumentException("Available quantity cannot be negative.");
@@ -64,7 +66,12 @@ public class ProductManager {
                 .orElseThrow(() -> new ProductNotFoundException(id));
         product.setName(newName);
         product.setPrice(newPrice);
-        product.setAvailableQuantity(newQuantity);
+        int currentQuantity = product.getAvailableQuantity();
+        if (newQuantity > currentQuantity) {
+            product.increaseStock(newQuantity - currentQuantity);
+        } else if (newQuantity < currentQuantity) {
+            product.decreaseStock(currentQuantity - newQuantity);
+        }
         getRepositoryFor(product).save(product);
     }
 
@@ -100,5 +107,61 @@ public class ProductManager {
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(
                         "No repository registered for product type: " + product.getClass().getSimpleName()));
+    }
+
+    public synchronized void reserveOrderStock(List<CartItem> items) {
+        if (items == null || items.isEmpty()) {
+            throw new IllegalArgumentException("Order items cannot be empty.");
+        }
+        Map<Long, Integer> requestedQuantities = new HashMap<>();
+        for (CartItem item : items) {
+            if (item == null || item.getProduct() == null || item.getQuantity() <= 0) {
+                throw new IllegalArgumentException("Invalid order item.");
+            }
+            requestedQuantities.merge(
+                    item.getProduct().getId(),
+                    item.getQuantity(),
+                    Math::addExact
+            );
+        }
+        Map<Long, Product> productsToReserve = new HashMap<>();
+        for (Map.Entry<Long, Integer> entry : requestedQuantities.entrySet()) {
+            Product product = getProductById(entry.getKey())
+                    .orElseThrow(() -> new ProductNotFoundException(entry.getKey()));
+            if (product.getAvailableQuantity() < entry.getValue()) {
+                throw new OutOfStockException(product.getName(), product.getAvailableQuantity(), entry.getValue());
+            }
+            productsToReserve.put(entry.getKey(), product);
+        }
+        for (Map.Entry<Long, Integer> entry : requestedQuantities.entrySet()) {
+            productsToReserve.get(entry.getKey())
+                    .decreaseStock(entry.getValue());
+        }
+    }
+
+    public synchronized void releaseOrderStock(List<CartItem> items) {
+        if (items == null || items.isEmpty()) {
+            throw new IllegalArgumentException("Order items cannot be empty.");
+        }
+        Map<Long, Integer> quantities = new HashMap<>();
+        for (CartItem item : items) {
+            if (item == null || item.getProduct() == null || item.getQuantity() <= 0) {
+                throw new IllegalArgumentException("Invalid order item.");
+            }
+            quantities.merge(
+                    item.getProduct().getId(),
+                    item.getQuantity(),
+                    Math::addExact
+            );
+        }
+        Map<Long, Product> products = new HashMap<>();
+        for (Long productId : quantities.keySet()) {
+            Product product = getProductById(productId)
+                    .orElseThrow(() -> new ProductNotFoundException(productId));
+            products.put(productId, product);
+        }
+        for (Map.Entry<Long, Integer> entry : quantities.entrySet()) {
+            products.get(entry.getKey()).increaseStock(entry.getValue());
+        }
     }
 }

@@ -33,3 +33,6 @@ bin/
 
 ### Project files ###
 /orders.txt
+
+### Maven ###
+/target/

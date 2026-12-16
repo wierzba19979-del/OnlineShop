@@ -1,40 +1,56 @@
 package service;
 
-import exception.OrderProcessingException;
 import lombok.RequiredArgsConstructor;
 import model.Order;
 import model.OrderStatus;
 import repository.OrderRepository;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 @RequiredArgsConstructor
 public class OrderProcessor {
-    private final List<Order> processedOrders = new ArrayList<>();
+    private final List<Order> processedOrders = new CopyOnWriteArrayList<>();
     private final InvoiceGenerator invoiceGenerator;
     private final OrderRepository orderRepository;
+    private final ProductManager productManager;
 
-    public void processOrder(Order order) {
+    public synchronized void processOrder(Order order) {
         if (order == null) {
-            throw OrderProcessingException.nullOrder();
+            throw new IllegalArgumentException("Order cannot be null.");
         }
         if (order.getItems() == null || order.getItems().isEmpty()) {
-            throw OrderProcessingException.emptyOrder();
+            throw new IllegalArgumentException("Order cannot be empty.");
         }
         if (order.getStatus() != OrderStatus.NEW) {
-            throw OrderProcessingException.invalidStatus(order.getId());
+            throw new IllegalStateException("Only NEW orders can be processed.");
         }
-        order.setStatus(OrderStatus.PROCESSED);
+        productManager.reserveOrderStock(order.getItems());
+        try {
+            order.markAsProcessed();
+            orderRepository.save(order);
+        } catch (RuntimeException exception) {
+            try {
+                if (order.getStatus() == OrderStatus.PROCESSED) {
+                    order.markAsNew();
+                }
+            } catch (RuntimeException statusRollbackException) {
+                exception.addSuppressed(statusRollbackException);
+            }
+            try {
+                productManager.releaseOrderStock(order.getItems());
+            } catch (RuntimeException stockRollbackException) {
+                exception.addSuppressed(stockRollbackException);
+            }
+            throw exception;
+        }
         processedOrders.add(order);
-        orderRepository.save(order);
-        System.out.println("Order #" + order.getId() + " placed at: " + order.getFormattedOrderDate() + " processed successfully for customer: "
-                + order.getCustomer().getFullName());
+        System.out.println("Order #" + order.getId() + " processed successfully.");
         invoiceGenerator.printInvoice(order);
     }
 
     public List<Order> getProcessedOrders() {
-        return new ArrayList<>(processedOrders);
+        return List.copyOf(processedOrders);
     }
 }
 

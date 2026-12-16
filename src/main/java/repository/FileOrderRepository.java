@@ -24,7 +24,7 @@ public class FileOrderRepository implements OrderRepository {
     }
 
     @Override
-    public void save(Order order) {
+    public synchronized void save(Order order) {
         String itemsSummary = order.getItems().stream()
                 .map(this::formatCartItem)
                 .collect(Collectors.joining("; "));
@@ -57,6 +57,11 @@ public class FileOrderRepository implements OrderRepository {
     }
 
     private String formatCartItem(CartItem item) {
-        return item.getProduct().getName() + " x" + item.getQuantity() + " (" + item.getTotalPrice() + " PLN)";
+        return item.getProduct().getName()
+                + " | Configuration: " + item.getConfiguration()
+                + " | Quantity: " + item.getQuantity()
+                + " | Unit price: " + item.getUnitPrice()
+                + " PLN | Total: " + item.getTotalPrice()
+                + " PLN";
     }
 }

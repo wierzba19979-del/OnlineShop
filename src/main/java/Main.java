@@ -5,7 +5,7 @@ import repository.*;
 import service.InvoiceGenerator;
 import service.OrderProcessor;
 import service.ProductManager;
-import ui.ShopConsoleUI;
+import cli.ShopConsoleCLI;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -22,7 +22,7 @@ public class Main {
         ));
         InvoiceGenerator invoiceGenerator = new InvoiceGenerator();
         OrderRepository orderRepository = new FileOrderRepository("orders.txt");
-        OrderProcessor orderProcessor = new OrderProcessor(invoiceGenerator, orderRepository);
+        OrderProcessor orderProcessor = new OrderProcessor(invoiceGenerator, orderRepository, productManager);
 
         productManager.addProduct(Computer.builder()
                 .id(1L)
@@ -45,7 +45,7 @@ public class Main {
                 .availableQuantity(15)
                 .build());
 
-        ShopConsoleUI consoleUI = new ShopConsoleUI(productManager, orderProcessor);
+        ShopConsoleCLI consoleUI = new ShopConsoleCLI(productManager, orderProcessor);
         consoleUI.start();
     }
 }
