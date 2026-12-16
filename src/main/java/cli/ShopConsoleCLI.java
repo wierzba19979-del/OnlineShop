@@ -66,20 +66,28 @@ public class ShopConsoleCLI {
     }
 
     private void printProducts() {
-        List<Product> products = productManager.getAllProducts();
+        System.out.println("=== Available Products ===");
+        for (Class<? extends Product> type : productManager.getProductTypes()) {
+            printProducts(type);
+        }
+    }
+
+    private void printProducts(Class<? extends Product> type) {
+        System.out.println("=== " + type.getSimpleName() + " ===");
+        List<? extends Product> products = productManager.getProducts(type);
         if (products.isEmpty()) {
-            System.out.println("No products available in the shop.");
+            System.out.println("(none)");
             return;
         }
-        System.out.println("=== Available Products ===");
         products.forEach(System.out::println);
     }
 
     private void handleAddToCart() {
-        printProducts();
+        Class<? extends Product> type = chooseCategory();
+        printProducts(type);
         System.out.print("Enter product ID: ");
         long productId = Long.parseLong(scanner.nextLine().trim());
-        Product product = productManager.getProductById(productId)
+        Product product = productManager.getProduct(type, productId)
                 .orElseThrow(() -> new ProductNotFoundException(productId));
         System.out.print("Enter quantity: ");
         int quantity = Integer.parseInt(scanner.nextLine().trim());
@@ -143,6 +151,19 @@ public class ShopConsoleCLI {
         orderProcessor.processOrder(order);
         cart.clear();
         System.out.println("Thank you for your order!");
+    }
+
+    private Class<? extends Product> chooseCategory() {
+        List<Class<? extends Product>> types = productManager.getProductTypes();
+        for (int i = 0; i < types.size(); i++) {
+            System.out.printf("%d. %s%n", i + 1, types.get(i).getSimpleName());
+        }
+        System.out.print("Choose category: ");
+        int choice = Integer.parseInt(scanner.nextLine().trim());
+        if (choice < 1 || choice > types.size()) {
+            throw new IllegalArgumentException("Invalid category.");
+        }
+        return types.get(choice - 1);
     }
 
     private Map<String, String> configureComputer() {

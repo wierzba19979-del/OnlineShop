@@ -43,6 +43,7 @@ public abstract class ProductService<T extends Product> {
         product.setName(newName);
         product.setPrice(newPrice);
         product.setAvailableQuantity(newQuantity);
+        repository.save(product);
     }
 
     public Optional<T> getProductById(long id) {
@@ -74,8 +75,8 @@ public abstract class ProductService<T extends Product> {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Product name cannot be empty.");
         }
-        if (price == null || price.signum() < 0) {
-            throw new IllegalArgumentException("Product price cannot be negative.");
+        if (price == null || price.signum() <= 0) {
+            throw new IllegalArgumentException("Product price must be positive.");
         }
         if (quantity < 0) {
             throw new IllegalArgumentException("Available quantity cannot be negative.");
