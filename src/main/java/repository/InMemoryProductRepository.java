@@ -36,12 +36,6 @@ public class InMemoryProductRepository<T extends Product> implements ProductRepo
     }
 
     @Override
-    public boolean saveIfAbsent(T product) {
-        validateProduct(product);
-        return products.putIfAbsent(product.getId(), product) == null;
-    }
-
-    @Override
     public Optional<T> findById(long id) {
         return Optional.ofNullable(products.get(id));
     }

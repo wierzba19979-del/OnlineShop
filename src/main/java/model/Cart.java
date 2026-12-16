@@ -29,7 +29,7 @@ public class Cart {
             throw new IllegalArgumentException("Invalid configuration or unit price.");
         }
         int totalRequestedQuantity = items.stream()
-                .filter(item -> item.getProduct().getId() == product.getId())
+                .filter(item -> item.getProduct().isSameProductAs(product))
                 .mapToInt(CartItem::getQuantity)
                 .sum() + quantity;
         if (product.getAvailableQuantity() < totalRequestedQuantity) {
@@ -40,7 +40,7 @@ public class Cart {
             );
         }
         Optional<CartItem> existingItem = items.stream()
-                .filter(item -> item.getProduct().getId() == product.getId())
+                .filter(item -> item.getProduct().isSameProductAs(product))
                 .filter(item -> item.getConfiguration().equals(configuration))
                 .filter(item -> item.getUnitPrice().compareTo(unitPrice) == 0)
                 .findFirst();
@@ -76,7 +76,7 @@ public class Cart {
         CartItem item = items.get(itemIndex);
         Product product = item.getProduct();
         int otherItemsQuantity = items.stream()
-                .filter(i -> i.getProduct().getId() == product.getId())
+                .filter(i -> i.getProduct().isSameProductAs(product))
                 .filter(i -> i != item)
                 .mapToInt(CartItem::getQuantity)
                 .sum();

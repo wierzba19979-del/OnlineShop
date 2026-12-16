@@ -12,8 +12,6 @@ public interface ProductRepository<T extends Product> {
 
     void save(T product);
 
-    boolean saveIfAbsent(T product);
-
     Optional<T> findById(long id);
 
     List<T> findAll();

@@ -1,167 +1,113 @@
 package service;
 
-import exception.DuplicateProductException;
-import exception.OutOfStockException;
-import exception.ProductNotFoundException;
 import model.CartItem;
 import model.Product;
-import repository.ProductRepository;
 
 import java.math.BigDecimal;
 import java.util.*;
 
 public class ProductManager {
-    private final List<ProductRepository<? extends Product>> repositories;
+    private final Map<Class<? extends Product>, ProductService<? extends Product>> services;
 
-    public ProductManager(List<ProductRepository<? extends Product>> repositories) {
-        if (repositories == null || repositories.isEmpty()) {
-            throw new IllegalArgumentException("At least one repository is required.");
+    public ProductManager(List<ProductService<? extends Product>> productServices) {
+        if (productServices == null || productServices.isEmpty()) {
+            throw new IllegalArgumentException("At least one product service is required.");
         }
-        Set<Class<?>> registeredTypes = new HashSet<>();
-        for (ProductRepository<? extends Product> repository : repositories) {
-            if (repository == null) {
-                throw new IllegalArgumentException("Repository cannot be null.");
+        Map<Class<? extends Product>, ProductService<? extends Product>> map = new LinkedHashMap<>();
+        for (ProductService<? extends Product> service : productServices) {
+            if (service == null) {
+                throw new IllegalArgumentException("Product service cannot be null.");
             }
-            if (!registeredTypes.add(repository.getProductType())) {
+            if (map.putIfAbsent(service.getProductType(), service) != null) {
                 throw new IllegalArgumentException(
-                        "Duplicate repository for type: "
-                                + repository.getProductType().getSimpleName()
-                );
+                        "Duplicate service for type: " + service.getProductType().getSimpleName());
             }
         }
-        this.repositories = List.copyOf(repositories);
+        this.services = Collections.unmodifiableMap(map);
     }
 
-    public synchronized <T extends Product> void addProduct(T product) {
+    public List<Class<? extends Product>> getProductTypes() {
+        return List.copyOf(services.keySet());
+    }
+
+    public synchronized void addProduct(Product product) {
         if (product == null) {
             throw new IllegalArgumentException("Product cannot be null.");
         }
-        if (getProductById(product.getId()).isPresent()) {
-            throw new DuplicateProductException(product.getId());
-        }
-        ProductRepository<T> repository = getRepositoryFor(product);
-        if (!repository.saveIfAbsent(product)) {
-            throw new DuplicateProductException(product.getId());
-        }
+        addTo(serviceFor(product.getClass()), product);
     }
 
-    public synchronized void removeProduct(long id) {
-        boolean removed = repositories.stream().anyMatch(repo -> repo.deleteById(id));
-        if (!removed) {
-            throw new ProductNotFoundException(id);
-        }
+    public synchronized void removeProduct(Class<? extends Product> type, long id) {
+        serviceFor(type).removeProduct(id);
     }
 
-    public synchronized void updateProduct(long id, String newName, BigDecimal newPrice, int newQuantity) {
-        if (newName == null || newName.isBlank()) {
-            throw new IllegalArgumentException("Product name cannot be empty.");
-        }
-        if (newPrice == null || newPrice.signum() <= 0) {
-            throw new IllegalArgumentException("Product price must be positive.");
-        }
-        if (newQuantity < 0) {
-            throw new IllegalArgumentException("Available quantity cannot be negative.");
-        }
-        Product product = getProductById(id)
-                .orElseThrow(() -> new ProductNotFoundException(id));
-        product.setName(newName);
-        product.setPrice(newPrice);
-        int currentQuantity = product.getAvailableQuantity();
-        if (newQuantity > currentQuantity) {
-            product.increaseStock(newQuantity - currentQuantity);
-        } else if (newQuantity < currentQuantity) {
-            product.decreaseStock(currentQuantity - newQuantity);
-        }
-        getRepositoryFor(product).save(product);
+    public synchronized void updateProduct(Class<? extends Product> type, long id,
+                                           String newName, BigDecimal newPrice, int newQuantity) {
+        serviceFor(type).updateProduct(id, newName, newPrice, newQuantity);
     }
 
-    public Optional<Product> getProductById(long id) {
-        return repositories.stream()
-                .map(repo -> repo.findById(id))
-                .filter(Optional::isPresent)
-                .map(Optional::get)
-                .findFirst()
-                .map(product -> (Product) product);
+    public <T extends Product> Optional<T> getProduct(Class<T> type, long id) {
+        return serviceFor(type).getProductById(id);
+    }
+
+    public <T extends Product> List<T> getProducts(Class<T> type) {
+        return serviceFor(type).getAllProducts();
     }
 
     public List<Product> getAllProducts() {
-        return repositories.stream()
-                .flatMap(repo -> repo.findAll().stream())
-                .map(Product.class::cast)
-                .sorted(Comparator.comparingLong(Product::getId))
+        return services.values().stream()
+                .<Product>flatMap(service -> service.getAllProducts().stream())
                 .toList();
-    }
-
-    public <T extends Product> List<T> getProductsByType(Class<T> productType) {
-        return repositories.stream()
-                .filter(repo -> repo.getProductType().equals(productType))
-                .flatMap(repo -> repo.findAll().stream())
-                .map(productType::cast)
-                .toList();
-    }
-
-    @SuppressWarnings("unchecked")
-    private <T extends Product> ProductRepository<T> getRepositoryFor(T product) {
-        return (ProductRepository<T>) repositories.stream()
-                .filter(repo -> repo.getProductType().equals(product.getClass()))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "No repository registered for product type: " + product.getClass().getSimpleName()));
     }
 
     public synchronized void reserveOrderStock(List<CartItem> items) {
-        if (items == null || items.isEmpty()) {
-            throw new IllegalArgumentException("Order items cannot be empty.");
-        }
-        Map<Long, Integer> requestedQuantities = new HashMap<>();
-        for (CartItem item : items) {
-            if (item == null || item.getProduct() == null || item.getQuantity() <= 0) {
-                throw new IllegalArgumentException("Invalid order item.");
+        Map<ProductKey, Integer> requested = sumByProduct(items);
+        List<Map.Entry<ProductKey, Integer>> reserved = new ArrayList<>();
+        try {
+            for (Map.Entry<ProductKey, Integer> entry : requested.entrySet()) {
+                ProductKey key = entry.getKey();
+                serviceFor(key.type()).reserve(key.id(), entry.getValue());
+                reserved.add(entry);
             }
-            requestedQuantities.merge(
-                    item.getProduct().getId(),
-                    item.getQuantity(),
-                    Math::addExact
-            );
-        }
-        Map<Long, Product> productsToReserve = new HashMap<>();
-        for (Map.Entry<Long, Integer> entry : requestedQuantities.entrySet()) {
-            Product product = getProductById(entry.getKey())
-                    .orElseThrow(() -> new ProductNotFoundException(entry.getKey()));
-            if (product.getAvailableQuantity() < entry.getValue()) {
-                throw new OutOfStockException(product.getName(), product.getAvailableQuantity(), entry.getValue());
-            }
-            productsToReserve.put(entry.getKey(), product);
-        }
-        for (Map.Entry<Long, Integer> entry : requestedQuantities.entrySet()) {
-            productsToReserve.get(entry.getKey())
-                    .decreaseStock(entry.getValue());
+        } catch (RuntimeException e) {
+            reserved.forEach(entry -> serviceFor(entry.getKey().type())
+                    .release(entry.getKey().id(), entry.getValue()));
+            throw e;
         }
     }
 
     public synchronized void releaseOrderStock(List<CartItem> items) {
+        sumByProduct(items).forEach((key, quantity) ->
+                serviceFor(key.type()).release(key.id(), quantity));
+    }
+
+    private Map<ProductKey, Integer> sumByProduct(List<CartItem> items) {
         if (items == null || items.isEmpty()) {
             throw new IllegalArgumentException("Order items cannot be empty.");
         }
-        Map<Long, Integer> quantities = new HashMap<>();
+        Map<ProductKey, Integer> sums = new LinkedHashMap<>();
         for (CartItem item : items) {
             if (item == null || item.getProduct() == null || item.getQuantity() <= 0) {
                 throw new IllegalArgumentException("Invalid order item.");
             }
-            quantities.merge(
-                    item.getProduct().getId(),
-                    item.getQuantity(),
-                    Math::addExact
-            );
+            sums.merge(new ProductKey(item.getProduct().getClass(), item.getProduct().getId()),
+                    item.getQuantity(), Math::addExact);
         }
-        Map<Long, Product> products = new HashMap<>();
-        for (Long productId : quantities.keySet()) {
-            Product product = getProductById(productId)
-                    .orElseThrow(() -> new ProductNotFoundException(productId));
-            products.put(productId, product);
-        }
-        for (Map.Entry<Long, Integer> entry : quantities.entrySet()) {
-            products.get(entry.getKey()).increaseStock(entry.getValue());
-        }
+        return sums;
     }
+
+    private <T extends Product> void addTo(ProductService<T> service, Product product) {
+        service.addProduct(service.getProductType().cast(product));
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T extends Product> ProductService<T> serviceFor(Class<T> type) {
+        ProductService<? extends Product> service = services.get(type);
+        if (service == null) {
+            throw new IllegalArgumentException("No service registered for product type: " + type.getSimpleName());
+        }
+        return (ProductService<T>) service;
+    }
+
+    private record ProductKey(Class<? extends Product> type, long id) { }
 }
