@@ -36,3 +36,4 @@ bin/
 
 ### Maven ###
 /target/
+/options.yml
