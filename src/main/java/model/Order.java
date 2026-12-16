@@ -12,7 +12,6 @@ import java.util.concurrent.atomic.AtomicLong;
 @Getter
 @ToString
 public class Order {
-    private static final AtomicLong ID_GENERATOR = new AtomicLong(1);
     public static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final long id;
@@ -22,7 +21,10 @@ public class Order {
     private final LocalDateTime orderDate;
     private OrderStatus status;
 
-    public Order(Customer customer, List<CartItem> items, BigDecimal totalAmount) {
+    public Order(long id, Customer customer, List<CartItem> items, BigDecimal totalAmount) {
+        if(id<=0){
+            throw new IllegalArgumentException("Order id must be positive");
+        }
         if (customer == null) {
             throw new IllegalArgumentException("Customer cannot be null.");
         }
@@ -39,7 +41,7 @@ public class Order {
         if (calculatedTotal.compareTo(totalAmount) != 0) {
             throw new IllegalArgumentException("Order total does not match items total.");
         }
-        this.id = ID_GENERATOR.getAndIncrement();
+        this.id = id;
         this.customer = customer;
         this.items = items.stream()
                 .map(CartItem::new)

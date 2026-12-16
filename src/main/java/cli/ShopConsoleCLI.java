@@ -110,10 +110,9 @@ public class ShopConsoleCLI {
         for (int i = 0; i < items.size(); i++) {
             CartItem item = items.get(i);
             System.out.printf(
-                    "%d. %s | Configuration: %s | Quantity: %d | Price: %s PLN%n",
+                    "%d. %s | Quantity: %d | Price: %s PLN%n",
                     i + 1,
-                    item.getProduct().getName(),
-                    item.getConfiguration(),
+                    item.getDescription(),
                     item.getQuantity(),
                     item.getTotalPrice()
             );
@@ -140,7 +139,7 @@ public class ShopConsoleCLI {
         System.out.print("Shipping address: ");
         String address = scanner.nextLine().trim();
         Customer customer = new Customer(fullName, email, address);
-        Order order = cart.placeOrder(customer);
+        Order order = cart.placeOrder(orderProcessor.nextOrderId(), customer);
         orderProcessor.processOrder(order);
         cart.clear();
         System.out.println("Thank you for your order!");

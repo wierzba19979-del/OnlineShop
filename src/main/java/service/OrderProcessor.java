@@ -49,6 +49,10 @@ public class OrderProcessor {
         invoiceGenerator.printInvoice(order);
     }
 
+    public long nextOrderId() {
+        return orderRepository.nextOrderId();
+    }
+
     public List<Order> getProcessedOrders() {
         return List.copyOf(processedOrders);
     }
