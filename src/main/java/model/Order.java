@@ -1,18 +1,15 @@
 package model;
 
 import lombok.Getter;
-import lombok.Setter;
 import lombok.ToString;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 @Getter
-@Setter
 @ToString
 public class Order {
     private static final AtomicLong ID_GENERATOR = new AtomicLong(1);
@@ -32,11 +29,37 @@ public class Order {
         if (items == null || items.isEmpty()) {
             throw new IllegalArgumentException("Order items cannot be empty.");
         }
+        if (totalAmount == null || totalAmount.signum() < 0) {
+            throw new IllegalArgumentException("Total amount cannot be null or negative.");
+        }
+        BigDecimal calculatedTotal = items.stream()
+                .map(CartItem::getTotalPrice)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        if (calculatedTotal.compareTo(totalAmount) != 0) {
+            throw new IllegalArgumentException("Order total does not match items total.");
+        }
         this.id = ID_GENERATOR.getAndIncrement();
         this.customer = customer;
-        this.items = new ArrayList<>(items);
+        this.items = items.stream()
+                .map(CartItem::new)
+                .toList();
         this.totalAmount = totalAmount;
         this.orderDate = LocalDateTime.now();
+        this.status = OrderStatus.NEW;
+    }
+
+    public void markAsProcessed() {
+        if (this.status != OrderStatus.NEW) {
+            throw new IllegalStateException("Only NEW orders can be processed.");
+        }
+        this.status = OrderStatus.PROCESSED;
+    }
+
+    public void markAsNew() {
+        if (this.status != OrderStatus.PROCESSED) {
+            throw new IllegalStateException("Only PROCESSED orders can be reset to NEW.");
+        }
         this.status = OrderStatus.NEW;
     }
 

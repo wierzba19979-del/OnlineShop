@@ -4,59 +4,89 @@ import exception.InvalidQuantityException;
 import exception.OrderProcessingException;
 import exception.OutOfStockException;
 import exception.ProductNotFoundException;
-import lombok.Getter;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
-@Getter
 public class Cart {
     private final List<CartItem> items = new ArrayList<>();
 
-    public void addProduct(Product product, int quantity) {
+    public void addProduct(Product product, int quantity, Map<String, String> configuration, BigDecimal unitPrice) {
         if (product == null) {
             throw new ProductNotFoundException();
         }
         if (quantity <= 0) {
             throw new InvalidQuantityException(quantity);
         }
+        if (configuration == null
+                || configuration.entrySet().stream()
+                .anyMatch(entry -> entry.getKey() == null || entry.getValue() == null)
+                || unitPrice == null
+                || unitPrice.signum() < 0) {
+            throw new IllegalArgumentException("Invalid configuration or unit price.");
+        }
+        int totalRequestedQuantity = items.stream()
+                .filter(item -> item.getProduct().getId() == product.getId())
+                .mapToInt(CartItem::getQuantity)
+                .sum() + quantity;
+        if (product.getAvailableQuantity() < totalRequestedQuantity) {
+            throw new OutOfStockException(
+                    product.getName(),
+                    product.getAvailableQuantity(),
+                    totalRequestedQuantity
+            );
+        }
         Optional<CartItem> existingItem = items.stream()
                 .filter(item -> item.getProduct().getId() == product.getId())
+                .filter(item -> item.getConfiguration().equals(configuration))
+                .filter(item -> item.getUnitPrice().compareTo(unitPrice) == 0)
                 .findFirst();
-        int totalRequestedQuantity = existingItem
-                .map(item -> item.getQuantity() + quantity)
-                .orElse(quantity);
-        if (product.getAvailableQuantity() < totalRequestedQuantity) {
-            throw new OutOfStockException(product.getName(), product.getAvailableQuantity(), totalRequestedQuantity);
-        }
-        if (product instanceof Configurable configurableProduct) {
-            configurableProduct.configure();
-        }
         if (existingItem.isPresent()) {
-            existingItem.get().setQuantity(totalRequestedQuantity);
+            CartItem item = existingItem.get();
+            item.setQuantity(item.getQuantity() + quantity);
         } else {
-            items.add(new CartItem(product, quantity));
+            items.add(new CartItem(product, quantity, configuration, unitPrice));
         }
     }
 
-    public boolean removeProduct(long productId) {
-        return items.removeIf(item -> item.getProduct().getId() == productId);
+    public List<CartItem> getItems() {
+        return List.copyOf(items);
     }
 
-    public void updateQuantity(long productId, int newQuantity) {
+    public boolean removeItem(int index) {
+        if (index < 0 || index >= items.size()) {
+            return false;
+        }
+        items.remove(index);
+        return true;
+    }
+
+
+    public void updateQuantity(int itemIndex, int newQuantity) {
+        if (itemIndex < 0 || itemIndex >= items.size()) {
+            throw new IllegalArgumentException("Invalid cart item index.");
+        }
         if (newQuantity <= 0) {
-            removeProduct(productId);
+            removeItem(itemIndex);
             return;
         }
-        CartItem item = items.stream()
-                .filter(i -> i.getProduct().getId() == productId)
-                .findFirst()
-                .orElseThrow(() -> new ProductNotFoundException(productId));
+        CartItem item = items.get(itemIndex);
         Product product = item.getProduct();
-        if (product.getAvailableQuantity() < newQuantity) {
-            throw new OutOfStockException(product.getName(), product.getAvailableQuantity(), newQuantity);
+        int otherItemsQuantity = items.stream()
+                .filter(i -> i.getProduct().getId() == product.getId())
+                .filter(i -> i != item)
+                .mapToInt(CartItem::getQuantity)
+                .sum();
+        int totalRequestedQuantity = Math.addExact(otherItemsQuantity, newQuantity);
+        if (product.getAvailableQuantity() < totalRequestedQuantity) {
+            throw new OutOfStockException(
+                    product.getName(),
+                    product.getAvailableQuantity(),
+                    totalRequestedQuantity
+            );
         }
         item.setQuantity(newQuantity);
     }
@@ -77,11 +107,14 @@ public class Cart {
             return;
         }
         System.out.println("=== Shopping Cart ===");
-        items.forEach(item -> System.out.printf("- %s | %d x %s PLN = %s PLN%n",
+        items.forEach(item -> System.out.printf(
+                "- %s | Configuration: %s | %d x %s PLN = %s PLN%n",
                 item.getProduct().getName(),
+                item.getConfiguration(),
                 item.getQuantity(),
-                item.getProduct().getPrice(),
-                item.getTotalPrice()));
+                item.getUnitPrice(),
+                item.getTotalPrice()
+        ));
         System.out.println("Total: " + calculateTotal() + " PLN\n");
     }
 
@@ -89,12 +122,6 @@ public class Cart {
         if (items.isEmpty()) {
             throw OrderProcessingException.emptyCart();
         }
-        for (CartItem item : items) {
-            item.getProduct().decreaseStock(item.getQuantity());
-        }
-        Order order = new Order(customer, items, calculateTotal());
-        System.out.println("Order #" + order.getId() + " placed successfully! Total paid: " + order.getTotalAmount() + " PLN");
-        clear();
-        return order;
+        return new Order(customer, items, calculateTotal());
     }
 }
