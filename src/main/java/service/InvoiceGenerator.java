@@ -26,10 +26,10 @@ public class InvoiceGenerator {
         invoice.append("-----------------------------------------\n");
         invoice.append("Items:\n");
         for (CartItem item : order.getItems()) {
-            invoice.append(String.format("- %-20s | %d x %s PLN = %s PLN%n",
-                    item.getProduct().getName(),
+            invoice.append(String.format("- %s%n    %d x %s PLN = %s PLN%n",
+                    item.getDescription(),
                     item.getQuantity(),
-                    item.getProduct().getPrice(),
+                    item.getUnitPrice(),
                     item.getTotalPrice()));
         }
         invoice.append("-----------------------------------------\n");

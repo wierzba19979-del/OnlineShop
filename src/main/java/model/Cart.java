@@ -108,9 +108,8 @@ public class Cart {
         }
         System.out.println("=== Shopping Cart ===");
         items.forEach(item -> System.out.printf(
-                "- %s | Configuration: %s | %d x %s PLN = %s PLN%n",
-                item.getProduct().getName(),
-                item.getConfiguration(),
+                "- %s | %d x %s PLN = %s PLN%n",
+                item.getDescription(),
                 item.getQuantity(),
                 item.getUnitPrice(),
                 item.getTotalPrice()
@@ -118,10 +117,10 @@ public class Cart {
         System.out.println("Total: " + calculateTotal() + " PLN\n");
     }
 
-    public Order placeOrder(Customer customer) {
+    public Order placeOrder(long orderId, Customer customer) {
         if (items.isEmpty()) {
             throw OrderProcessingException.emptyCart();
         }
-        return new Order(customer, items, calculateTotal());
+        return new Order(orderId, customer, items, calculateTotal());
     }
 }
