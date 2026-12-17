@@ -1,6 +1,6 @@
 package exception;
 
-public class OrderProcessingException extends RuntimeException {
+public class OrderProcessingException extends ShopException {
     private static final String NULL_ORDER_MESSAGE = "Order cannot be null.";
     private static final String EMPTY_CART_MESSAGE = "Cannot place order: shopping cart is empty.";
     private static final String EMPTY_ORDER_MESSAGE = "Cannot process an empty order.";

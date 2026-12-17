@@ -38,9 +38,7 @@ public class ShopConsoleCLI {
                                 "Invalid option. Please choose 0-5."
                         );
                     }
-                } catch (ProductNotFoundException | OutOfStockException
-                         | OrderProcessingException | InvalidQuantityException
-                         | DuplicateProductException | ConfigurationException e) {
+                } catch (ShopException e) {
                     System.out.println("Shop error: " + e.getMessage());
                 } catch (NumberFormatException e) {
                     System.out.println("Input error: Please enter a valid number.");

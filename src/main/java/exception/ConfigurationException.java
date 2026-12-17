@@ -1,6 +1,6 @@
 package exception;
 
-public class ConfigurationException extends RuntimeException {
+public class ConfigurationException extends ShopException {
     public ConfigurationException(String message) {
         super(message);
     }
