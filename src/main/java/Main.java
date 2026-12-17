@@ -20,7 +20,7 @@ public class Main {
         ));
         InvoiceGenerator invoiceGenerator = new InvoiceGenerator();
         OrderRepository orderRepository = new FileOrderRepository("orders.txt");
-        OrderProcessor orderProcessor = new OrderProcessor(invoiceGenerator, orderRepository, productManager);
+        OrderProcessor orderProcessor = new OrderProcessor(orderRepository, productManager);
 
         productManager.addProduct(Computer.builder()
                 .name("Dell XPS 15")
@@ -50,7 +50,7 @@ public class Main {
                 new YamlConfigOptionRepository(Path.of("options.yml"), "/options.yml"));
         ProductConfigurator productConfigurator = new ProductConfigurator(scanner, optionManager);
         ShopConsoleCLI consoleUI = new ShopConsoleCLI(
-                productManager, orderProcessor, scanner, productConfigurator);
+                productManager, orderProcessor, invoiceGenerator, scanner, productConfigurator);
         consoleUI.start();
     }
 }

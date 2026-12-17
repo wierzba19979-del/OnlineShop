@@ -37,8 +37,4 @@ public class InvoiceGenerator {
         invoice.append("=========================================\n");
         return invoice.toString();
     }
-
-    public void printInvoice(Order order) {
-        System.out.println(generate(order));
-    }
 }

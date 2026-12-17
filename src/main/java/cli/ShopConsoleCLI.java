@@ -3,6 +3,7 @@ package cli;
 import exception.*;
 import lombok.RequiredArgsConstructor;
 import model.*;
+import service.InvoiceGenerator;
 import service.OrderProcessor;
 import service.ProductManager;
 
@@ -12,6 +13,7 @@ import java.util.*;
 public class ShopConsoleCLI {
     private final ProductManager productManager;
     private final OrderProcessor orderProcessor;
+    private final InvoiceGenerator invoiceGenerator;
     private final Scanner scanner;
     private final ProductConfigurator productConfigurator;
     private final Cart cart = new Cart();
@@ -27,7 +29,7 @@ public class ShopConsoleCLI {
                     switch (choice) {
                         case "1" -> printProducts();
                         case "2" -> handleAddToCart();
-                        case "3" -> cart.viewCart();
+                        case "3" -> printCart();
                         case "4" -> handleRemoveFromCart();
                         case "5" -> handlePlaceOrder();
                         case "0" -> {
@@ -132,6 +134,8 @@ public class ShopConsoleCLI {
         Order order = cart.placeOrder(orderProcessor.nextOrderId(), customer);
         orderProcessor.processOrder(order);
         cart.clear();
+        System.out.println("Order #" + order.getId() + " processed successfully.");
+        System.out.println(invoiceGenerator.generate(order));
         System.out.println("Thank you for your order!");
     }
 
@@ -163,5 +167,21 @@ public class ShopConsoleCLI {
                 System.out.println(e.getMessage() + " Please try again.");
             }
         }
+    }
+
+    private void printCart() {
+        if (cart.getItems().isEmpty()) {
+            System.out.println("Your cart is empty.");
+            return;
+        }
+        System.out.println("=== Shopping Cart ===");
+        cart.getItems().forEach(item -> System.out.printf(
+                "- %s | %d x %s PLN = %s PLN%n",
+                item.getDescription(),
+                item.getQuantity(),
+                item.getUnitPrice(),
+                item.getTotalPrice()
+        ));
+        System.out.println("Total: " + cart.calculateTotal() + " PLN\n");
     }
 }

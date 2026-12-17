@@ -95,22 +95,6 @@ public class Cart {
         items.clear();
     }
 
-    public void viewCart() {
-        if (items.isEmpty()) {
-            System.out.println("Your cart is empty.");
-            return;
-        }
-        System.out.println("=== Shopping Cart ===");
-        items.forEach(item -> System.out.printf(
-                "- %s | %d x %s PLN = %s PLN%n",
-                item.getDescription(),
-                item.getQuantity(),
-                item.getUnitPrice(),
-                item.getTotalPrice()
-        ));
-        System.out.println("Total: " + calculateTotal() + " PLN\n");
-    }
-
     public Order placeOrder(long orderId, Customer customer) {
         if (items.isEmpty()) {
             throw OrderProcessingException.emptyCart();
