@@ -11,17 +11,8 @@ import java.util.Optional;
 public class Cart {
     private final List<CartItem> items = new ArrayList<>();
 
-    public void addProduct(Product product, int quantity, ProductConfiguration configuration) {
-        if (product == null) {
-            throw new ProductNotFoundException();
-        }
-        if (quantity <= 0) {
-            throw new InvalidQuantityException(quantity);
-        }
-        if (!product.acceptsConfiguration(configuration)) {
-            throw new ConfigurationException("Invalid configuration for product '" + product.getName() + "'.");
-        }
-        BigDecimal unitPrice = product.getPrice().add(configuration.extraPrice());
+    /** Fails if the stock cannot cover {@code quantity} more pieces on top of what the cart already holds. */
+    public void ensureAvailable(Product product, int quantity) {
         int totalRequestedQuantity = items.stream()
                 .filter(item -> item.getProduct().isSameProductAs(product))
                 .mapToInt(CartItem::getQuantity)
@@ -33,6 +24,20 @@ public class Cart {
                     totalRequestedQuantity
             );
         }
+    }
+
+    public void addProduct(Product product, int quantity, ProductConfiguration configuration) {
+        if (product == null) {
+            throw new ProductNotFoundException();
+        }
+        if (quantity <= 0) {
+            throw new InvalidQuantityException(quantity);
+        }
+        if (!product.acceptsConfiguration(configuration)) {
+            throw new ConfigurationException("Invalid configuration for product '" + product.getName() + "'.");
+        }
+        BigDecimal unitPrice = product.getPrice().add(configuration.extraPrice());
+        ensureAvailable(product, quantity);
         Optional<CartItem> existingItem = items.stream()
                 .filter(item -> item.getProduct().isSameProductAs(product))
                 .filter(item -> item.getConfiguration().equals(configuration))
@@ -93,22 +98,6 @@ public class Cart {
 
     public void clear() {
         items.clear();
-    }
-
-    public void viewCart() {
-        if (items.isEmpty()) {
-            System.out.println("Your cart is empty.");
-            return;
-        }
-        System.out.println("=== Shopping Cart ===");
-        items.forEach(item -> System.out.printf(
-                "- %s | %d x %s PLN = %s PLN%n",
-                item.getDescription(),
-                item.getQuantity(),
-                item.getUnitPrice(),
-                item.getTotalPrice()
-        ));
-        System.out.println("Total: " + calculateTotal() + " PLN\n");
     }
 
     public Order placeOrder(long orderId, Customer customer) {

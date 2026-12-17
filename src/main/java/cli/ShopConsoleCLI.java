@@ -3,6 +3,7 @@ package cli;
 import exception.*;
 import lombok.RequiredArgsConstructor;
 import model.*;
+import service.InvoiceGenerator;
 import service.OrderProcessor;
 import service.ProductManager;
 
@@ -12,6 +13,7 @@ import java.util.*;
 public class ShopConsoleCLI {
     private final ProductManager productManager;
     private final OrderProcessor orderProcessor;
+    private final InvoiceGenerator invoiceGenerator;
     private final Scanner scanner;
     private final ProductConfigurator productConfigurator;
     private final Cart cart = new Cart();
@@ -27,7 +29,7 @@ public class ShopConsoleCLI {
                     switch (choice) {
                         case "1" -> printProducts();
                         case "2" -> handleAddToCart();
-                        case "3" -> cart.viewCart();
+                        case "3" -> printCart();
                         case "4" -> handleRemoveFromCart();
                         case "5" -> handlePlaceOrder();
                         case "0" -> {
@@ -38,16 +40,20 @@ public class ShopConsoleCLI {
                                 "Invalid option. Please choose 0-5."
                         );
                     }
-                } catch (ProductNotFoundException | OutOfStockException
-                         | OrderProcessingException | InvalidQuantityException
-                         | DuplicateProductException | ConfigurationException e) {
+                } catch (NoSuchElementException e) {
+                    throw e;
+                } catch (ShopException e) {
                     System.out.println("Shop error: " + e.getMessage());
                 } catch (NumberFormatException e) {
-                    System.out.println("Input error: Please enter a valid number.");
+                    System.out.println("Input error: please enter a valid number.");
+                } catch (IllegalArgumentException e) {
+                    System.out.println("Invalid input: " + e.getMessage());
                 } catch (Exception e) {
-                    System.out.println("Unexpected error: " + e.getMessage());
+                    System.out.println("Unexpected error (" + e.getClass().getSimpleName() + "): " + e.getMessage());
                 }
             }
+        } catch (NoSuchElementException e) {
+            System.out.println("\nInput closed, exiting.");
         } finally {
             scanner.close();
         }
@@ -93,6 +99,7 @@ public class ShopConsoleCLI {
         if (quantity <= 0) {
             throw new InvalidQuantityException(quantity);
         }
+        cart.ensureAvailable(product, quantity);
         ProductConfiguration configuration = productConfigurator.configure(product);
         cart.addProduct(product, quantity, configuration);
         System.out.println("Product added to cart!");
@@ -130,17 +137,12 @@ public class ShopConsoleCLI {
             System.out.println("Your cart is empty. Add products before placing an order.");
             return;
         }
-        System.out.println("=== Customer Details ===");
-        System.out.print("Full name: ");
-        String fullName = scanner.nextLine().trim();
-        System.out.print("Email: ");
-        String email = scanner.nextLine().trim();
-        System.out.print("Shipping address: ");
-        String address = scanner.nextLine().trim();
-        Customer customer = new Customer(fullName, email, address);
+        Customer customer = readCustomer();
         Order order = cart.placeOrder(orderProcessor.nextOrderId(), customer);
         orderProcessor.processOrder(order);
         cart.clear();
+        System.out.println("Order #" + order.getId() + " processed successfully.");
+        System.out.println(invoiceGenerator.generate(order));
         System.out.println("Thank you for your order!");
     }
 
@@ -155,5 +157,38 @@ public class ShopConsoleCLI {
             throw new IllegalArgumentException("Invalid category.");
         }
         return types.get(choice - 1);
+    }
+
+    private Customer readCustomer() {
+        System.out.println("=== Customer Details ===");
+        while (true) {
+            System.out.print("Full name: ");
+            String fullName = scanner.nextLine();
+            System.out.print("Email: ");
+            String email = scanner.nextLine();
+            System.out.print("Shipping address: ");
+            String address = scanner.nextLine();
+            try {
+                return new Customer(fullName, email, address);
+            } catch (InvalidCustomerDataException e) {
+                System.out.println(e.getMessage() + " Please try again.");
+            }
+        }
+    }
+
+    private void printCart() {
+        if (cart.getItems().isEmpty()) {
+            System.out.println("Your cart is empty.");
+            return;
+        }
+        System.out.println("=== Shopping Cart ===");
+        cart.getItems().forEach(item -> System.out.printf(
+                "- %s | %d x %s PLN = %s PLN%n",
+                item.getDescription(),
+                item.getQuantity(),
+                item.getUnitPrice(),
+                item.getTotalPrice()
+        ));
+        System.out.println("Total: " + cart.calculateTotal() + " PLN\n");
     }
 }

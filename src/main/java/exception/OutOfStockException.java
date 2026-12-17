@@ -1,6 +1,6 @@
 package exception;
 
-public class OutOfStockException extends RuntimeException {
+public class OutOfStockException extends ShopException {
     private static final String DEFAULT_MESSAGE = "Product is out of stock.";
     private static final String DETAILS_MESSAGE = "Insufficient stock for product '%s' (available: %d, requested: %d).";
 

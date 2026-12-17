@@ -1,5 +1,6 @@
 package service;
 
+import exception.OrderProcessingException;
 import lombok.RequiredArgsConstructor;
 import model.Order;
 import model.OrderStatus;
@@ -11,19 +12,18 @@ import java.util.concurrent.CopyOnWriteArrayList;
 @RequiredArgsConstructor
 public class OrderProcessor {
     private final List<Order> processedOrders = new CopyOnWriteArrayList<>();
-    private final InvoiceGenerator invoiceGenerator;
     private final OrderRepository orderRepository;
     private final ProductManager productManager;
 
     public synchronized void processOrder(Order order) {
         if (order == null) {
-            throw new IllegalArgumentException("Order cannot be null.");
+            throw OrderProcessingException.nullOrder();
         }
         if (order.getItems() == null || order.getItems().isEmpty()) {
-            throw new IllegalArgumentException("Order cannot be empty.");
+            throw OrderProcessingException.emptyOrder();
         }
         if (order.getStatus() != OrderStatus.NEW) {
-            throw new IllegalStateException("Only NEW orders can be processed.");
+            throw OrderProcessingException.invalidStatus(order.getId());
         }
         productManager.reserveOrderStock(order.getItems());
         try {
@@ -45,8 +45,6 @@ public class OrderProcessor {
             throw exception;
         }
         processedOrders.add(order);
-        System.out.println("Order #" + order.getId() + " processed successfully.");
-        invoiceGenerator.printInvoice(order);
     }
 
     public long nextOrderId() {

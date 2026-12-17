@@ -1,6 +1,6 @@
 package exception;
 
-public class DataPersistenceException extends RuntimeException {
+public class DataPersistenceException extends ShopException {
     private static final String SAVE_ERROR_MESSAGE = "Failed to save order #%d to file.";
     private static final String READ_ERROR_MESSAGE = "Failed to read orders from file.";
 
