@@ -4,6 +4,7 @@ import model.CartItem;
 import model.Customer;
 import model.Electronics;
 import model.Order;
+import model.ProductConfiguration;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -11,7 +12,6 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -21,7 +21,8 @@ class FileOrderRepositoryTest {
         Electronics headphones = Electronics.builder().id(3L).name("Sony WH-1000XM5")
                 .price(new BigDecimal("1299.00")).availableQuantity(5).build();
         return new Order(id, new Customer(customerName, "jan@example.com", "ul. Testowa 1"),
-                List.of(new CartItem(headphones, 1, Map.of(), new BigDecimal("1299.00"))), new BigDecimal("1299.00"));
+                List.of(new CartItem(headphones, 1, ProductConfiguration.none(), new BigDecimal("1299.00"))),
+                new BigDecimal("1299.00"));
     }
 
     private static Path newTempFile() throws IOException {

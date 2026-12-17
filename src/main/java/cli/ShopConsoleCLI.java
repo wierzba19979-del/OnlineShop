@@ -40,14 +40,20 @@ public class ShopConsoleCLI {
                                 "Invalid option. Please choose 0-5."
                         );
                     }
+                } catch (NoSuchElementException e) {
+                    throw e;
                 } catch (ShopException e) {
                     System.out.println("Shop error: " + e.getMessage());
                 } catch (NumberFormatException e) {
-                    System.out.println("Input error: Please enter a valid number.");
+                    System.out.println("Input error: please enter a valid number.");
+                } catch (IllegalArgumentException e) {
+                    System.out.println("Invalid input: " + e.getMessage());
                 } catch (Exception e) {
-                    System.out.println("Unexpected error: " + e.getMessage());
+                    System.out.println("Unexpected error (" + e.getClass().getSimpleName() + "): " + e.getMessage());
                 }
             }
+        } catch (NoSuchElementException e) {
+            System.out.println("\nInput closed, exiting.");
         } finally {
             scanner.close();
         }
@@ -93,6 +99,7 @@ public class ShopConsoleCLI {
         if (quantity <= 0) {
             throw new InvalidQuantityException(quantity);
         }
+        cart.ensureAvailable(product, quantity);
         ProductConfiguration configuration = productConfigurator.configure(product);
         cart.addProduct(product, quantity, configuration);
         System.out.println("Product added to cart!");
