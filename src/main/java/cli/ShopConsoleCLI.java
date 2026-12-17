@@ -128,14 +128,7 @@ public class ShopConsoleCLI {
             System.out.println("Your cart is empty. Add products before placing an order.");
             return;
         }
-        System.out.println("=== Customer Details ===");
-        System.out.print("Full name: ");
-        String fullName = scanner.nextLine().trim();
-        System.out.print("Email: ");
-        String email = scanner.nextLine().trim();
-        System.out.print("Shipping address: ");
-        String address = scanner.nextLine().trim();
-        Customer customer = new Customer(fullName, email, address);
+        Customer customer = readCustomer();
         Order order = cart.placeOrder(orderProcessor.nextOrderId(), customer);
         orderProcessor.processOrder(order);
         cart.clear();
@@ -153,5 +146,22 @@ public class ShopConsoleCLI {
             throw new IllegalArgumentException("Invalid category.");
         }
         return types.get(choice - 1);
+    }
+
+    private Customer readCustomer() {
+        System.out.println("=== Customer Details ===");
+        while (true) {
+            System.out.print("Full name: ");
+            String fullName = scanner.nextLine();
+            System.out.print("Email: ");
+            String email = scanner.nextLine();
+            System.out.print("Shipping address: ");
+            String address = scanner.nextLine();
+            try {
+                return new Customer(fullName, email, address);
+            } catch (InvalidCustomerDataException e) {
+                System.out.println(e.getMessage() + " Please try again.");
+            }
+        }
     }
 }
