@@ -8,6 +8,7 @@ import service.OrderProcessor;
 import service.ProductManager;
 
 import java.util.*;
+import java.util.concurrent.CompletionException;
 
 @RequiredArgsConstructor
 public class ShopConsoleCLI {
@@ -139,7 +140,14 @@ public class ShopConsoleCLI {
         }
         Customer customer = readCustomer();
         Order order = cart.placeOrder(orderProcessor.nextOrderId(), customer);
-        orderProcessor.processOrder(order);
+        try {
+            orderProcessor.processAsync(order).join();
+        } catch (CompletionException e) {
+            if (e.getCause() instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            throw e;
+        }
         cart.clear();
         System.out.println("Order #" + order.getId() + " processed successfully.");
         System.out.println(invoiceGenerator.generate(order));

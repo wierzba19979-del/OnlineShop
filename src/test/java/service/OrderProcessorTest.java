@@ -12,6 +12,7 @@ import model.OrderStatus;
 import model.Product;
 import model.ProductConfiguration;
 import model.Smartphone;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,13 +27,19 @@ import repository.SmartphoneRepository;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.Future;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -47,6 +54,7 @@ class OrderProcessorTest {
     @Mock
     private OrderRepository repository;
 
+    private ExecutorService pool;
     private ProductManager productManager;
     private OrderProcessor processor;
     private Computer computer;
@@ -58,11 +66,17 @@ class OrderProcessorTest {
                 new ComputerService(new ComputerRepository()),
                 new SmartphoneService(new SmartphoneRepository()),
                 new ElectronicsService(new ElectronicsRepository())));
-        processor = new OrderProcessor(repository, productManager);
+        pool = Executors.newFixedThreadPool(8);
+        processor = new OrderProcessor(repository, productManager, pool);
         computer = Computer.builder().name("PC").price(new BigDecimal("1000.00")).availableQuantity(5).build();
         smartphone = Smartphone.builder().name("Phone").price(new BigDecimal("2000.00")).availableQuantity(3).build();
         productManager.addProduct(computer);
         productManager.addProduct(smartphone);
+    }
+
+    @AfterEach
+    void shutDownPool() {
+        pool.shutdownNow();
     }
 
     private static CartItem item(Product product, int quantity) {
@@ -192,7 +206,6 @@ class OrderProcessorTest {
         Electronics headphones = Electronics.builder().name("Headphones")
                 .price(new BigDecimal("300.00")).availableQuantity(10).build();
         productManager.addProduct(headphones);
-        ExecutorService pool = Executors.newFixedThreadPool(8);
         AtomicInteger succeeded = new AtomicInteger();
         AtomicInteger rejected = new AtomicInteger();
 
@@ -214,5 +227,163 @@ class OrderProcessorTest {
         assertEquals(10, rejected.get());
         assertEquals(0, headphones.getAvailableQuantity());
         verify(repository, times(10)).save(any(Order.class));
+    }
+
+    @Test
+    void differentOrdersAreSavedAtTheSameTimeNotOneAfterAnother() throws Exception {
+        CyclicBarrier bothInsideSave = new CyclicBarrier(2);
+        doAnswer(invocation -> {
+            bothInsideSave.await(5, TimeUnit.SECONDS);      // only passes if the other order is inside save() too
+            return null;
+        }).when(repository).save(any(Order.class));
+
+        CompletableFuture<Order> first = processor.processAsync(order(1, item(computer, 1)));
+        CompletableFuture<Order> second = processor.processAsync(order(2, item(smartphone, 1)));
+
+        assertEquals(1L, first.get(10, TimeUnit.SECONDS).getId());
+        assertEquals(2L, second.get(10, TimeUnit.SECONDS).getId());
+        assertEquals(4, computer.getAvailableQuantity());
+        assertEquals(2, smartphone.getAvailableQuantity());
+    }
+
+    @Test
+    void processAllHandlesManyOrdersAtOnceWithoutOverselling() {
+        Electronics headphones = Electronics.builder().name("Headphones")
+                .price(new BigDecimal("300.00")).availableQuantity(20).build();
+        productManager.addProduct(headphones);
+        List<Order> orders = new ArrayList<>();
+        for (int i = 1; i <= 50; i++) {
+            orders.add(order(i, item(headphones, 1)));
+        }
+
+        List<OrderProcessingResult> results = processor.processAll(orders);
+
+        long successes = results.stream().filter(OrderProcessingResult::isSuccess).count();
+        assertEquals(50, results.size());
+        assertEquals(20, successes);
+        assertEquals(0, headphones.getAvailableQuantity());
+        assertEquals(20, processor.getProcessedOrders().size());
+        verify(repository, times(20)).save(any(Order.class));
+        results.stream().filter(result -> !result.isSuccess())
+                .forEach(result -> assertTrue(result.error() instanceof OutOfStockException));
+    }
+
+    @Test
+    void processAllKeepsInputOrderAndReportsEachFailureSeparately() {
+        Order fine = order(1, item(computer, 1));
+        Order tooMany = order(2, item(smartphone, 9));
+        Order alsoFine = order(3, item(computer, 1));
+
+        List<OrderProcessingResult> results = processor.processAll(List.of(fine, tooMany, alsoFine));
+
+        assertEquals(List.of(fine, tooMany, alsoFine), results.stream().map(OrderProcessingResult::order).toList());
+        assertTrue(results.get(0).isSuccess());
+        assertFalse(results.get(1).isSuccess());
+        assertTrue(results.get(1).error() instanceof OutOfStockException);
+        assertTrue(results.get(2).isSuccess());
+        assertEquals(3, computer.getAvailableQuantity());
+        assertEquals(3, smartphone.getAvailableQuantity());
+    }
+
+    @Test
+    void processAllWithoutOrdersReturnsEmptyResultAndRejectsNull() {
+        assertTrue(processor.processAll(List.of()).isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> processor.processAll(null));
+    }
+
+    @Test
+    void theSameOrderProcessedByTwoThreadsAtOnceIsReservedOnlyOnce() throws Exception {
+        Electronics headphones = Electronics.builder().name("Headphones")
+                .price(new BigDecimal("300.00")).availableQuantity(10_000).build();
+        productManager.addProduct(headphones);
+        int rounds = 300;
+
+        for (int i = 1; i <= rounds; i++) {
+            Order order = order(i, item(headphones, 2));
+            CyclicBarrier startTogether = new CyclicBarrier(2);
+            List<Future<Boolean>> attempts = new ArrayList<>();
+            for (int t = 0; t < 2; t++) {
+                attempts.add(pool.submit(() -> {
+                    startTogether.await();
+                    try {
+                        processor.processOrder(order);
+                        return true;
+                    } catch (OrderProcessingException e) {
+                        return false;
+                    }
+                }));
+            }
+            int successes = 0;
+            for (Future<Boolean> attempt : attempts) {
+                if (attempt.get(10, TimeUnit.SECONDS)) {
+                    successes++;
+                }
+            }
+            assertEquals(1, successes, "round " + i);
+        }
+
+        assertEquals(10_000 - 2 * rounds, headphones.getAvailableQuantity());
+        verify(repository, times(rounds)).save(any(Order.class));
+    }
+
+    // ===== Task 14: asynchronous processing =====
+
+    @Test
+    void processAsyncCompletesWithTheProcessedOrder() throws Exception {
+        Order order = order(1, item(computer, 2));
+
+        Order result = processor.processAsync(order).get(10, TimeUnit.SECONDS);
+
+        assertSame(order, result);
+        assertEquals(OrderStatus.PROCESSED, order.getStatus());
+        assertEquals(3, computer.getAvailableQuantity());
+        verify(repository).save(order);
+    }
+
+    @Test
+    void processAsyncRunsOnTheInjectedExecutor() {
+        AtomicInteger executed = new AtomicInteger();
+        OrderProcessor withCountingExecutor = new OrderProcessor(repository, productManager, task -> {
+            executed.incrementAndGet();
+            task.run();
+        });
+
+        withCountingExecutor.processAsync(order(1, item(computer, 1))).join();
+
+        assertEquals(1, executed.get());
+    }
+
+    @Test
+    void processAsyncReportsBusinessErrorsThroughTheFuture() {
+        Order order = order(1, item(computer, 9));
+
+        CompletableFuture<Order> future = processor.processAsync(order);
+
+        ExecutionException error = assertThrows(ExecutionException.class, () -> future.get(10, TimeUnit.SECONDS));
+        assertTrue(error.getCause() instanceof OutOfStockException);
+        assertTrue(future.isCompletedExceptionally());
+        assertEquals(5, computer.getAvailableQuantity());
+        verify(repository, never()).save(any(Order.class));
+    }
+
+    @Test
+    void processAsyncOfNullFailsTheFutureInsteadOfThrowing() {
+        CompletableFuture<Order> future = processor.processAsync(null);
+
+        ExecutionException error = assertThrows(ExecutionException.class, () -> future.get(10, TimeUnit.SECONDS));
+        assertTrue(error.getCause() instanceof OrderProcessingException);
+    }
+
+    @Test
+    void failedSaveInAsyncProcessingRestoresStockAndStatus() {
+        Order order = order(1, item(computer, 2));
+        doThrow(diskFull(1L)).when(repository).save(any(Order.class));
+
+        CompletableFuture<Order> future = processor.processAsync(order);
+
+        ExecutionException error = assertThrows(ExecutionException.class, () -> future.get(10, TimeUnit.SECONDS));
+        assertTrue(error.getCause() instanceof DataPersistenceException);
+        assertEquals(5, computer.getAvailableQuantity());
+        assertEquals(OrderStatus.NEW, order.getStatus());
     }
 }
