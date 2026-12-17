@@ -1,9 +1,6 @@
 package model;
 
-import exception.InvalidQuantityException;
-import exception.OrderProcessingException;
-import exception.OutOfStockException;
-import exception.ProductNotFoundException;
+import exception.*;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -14,20 +11,17 @@ import java.util.Optional;
 public class Cart {
     private final List<CartItem> items = new ArrayList<>();
 
-    public void addProduct(Product product, int quantity, Map<String, String> configuration, BigDecimal unitPrice) {
+    public void addProduct(Product product, int quantity, ProductConfiguration configuration) {
         if (product == null) {
             throw new ProductNotFoundException();
         }
         if (quantity <= 0) {
             throw new InvalidQuantityException(quantity);
         }
-        if (configuration == null
-                || configuration.entrySet().stream()
-                .anyMatch(entry -> entry.getKey() == null || entry.getValue() == null)
-                || unitPrice == null
-                || unitPrice.signum() < 0) {
-            throw new IllegalArgumentException("Invalid configuration or unit price.");
+        if (!product.acceptsConfiguration(configuration)) {
+            throw new ConfigurationException("Invalid configuration for product '" + product.getName() + "'.");
         }
+        BigDecimal unitPrice = product.getPrice().add(configuration.extraPrice());
         int totalRequestedQuantity = items.stream()
                 .filter(item -> item.getProduct().isSameProductAs(product))
                 .mapToInt(CartItem::getQuantity)
