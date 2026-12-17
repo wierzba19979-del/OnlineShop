@@ -1,3 +1,4 @@
+import cli.ProductConfigurator;
 import model.Computer;
 import model.Electronics;
 import model.Smartphone;
@@ -6,7 +7,9 @@ import service.*;
 import cli.ShopConsoleCLI;
 
 import java.math.BigDecimal;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Scanner;
 
 public class Main {
     public static void main(String[] args) {
@@ -42,8 +45,12 @@ public class Main {
                 .price(new BigDecimal("1299.00"))
                 .availableQuantity(15)
                 .build());
-
-        ShopConsoleCLI consoleUI = new ShopConsoleCLI(productManager, orderProcessor);
+        Scanner scanner = new Scanner(System.in);
+        ConfigOptionManager optionManager = new ConfigOptionManager(
+                new YamlConfigOptionRepository(Path.of("options.yml"), "/options.yml"));
+        ProductConfigurator productConfigurator = new ProductConfigurator(scanner, optionManager);
+        ShopConsoleCLI consoleUI = new ShopConsoleCLI(
+                productManager, orderProcessor, scanner, productConfigurator);
         consoleUI.start();
     }
 }

@@ -35,4 +35,12 @@ public record ProductConfiguration(Map<String, List<ConfigOption>> selections) {
                         : entry.getValue().stream().map(ConfigOption::name).collect(Collectors.joining(" + "))))
                 .collect(Collectors.joining(", "));
     }
+
+    public static ProductConfiguration none() {
+        return new ProductConfiguration(Map.of());
+    }
+
+    public boolean isEmpty() {
+        return selections.isEmpty();
+    }
 }

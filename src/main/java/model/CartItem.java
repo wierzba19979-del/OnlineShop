@@ -4,10 +4,6 @@ import lombok.Getter;
 import lombok.ToString;
 
 import java.math.BigDecimal;
-import java.util.Collections;
-import java.util.Map;
-import java.util.TreeMap;
-import java.util.stream.Collectors;
 
 @Getter
 @ToString
@@ -15,10 +11,10 @@ public class CartItem {
     private final Product product;
     private final String productName;
     private int quantity;
-    private final Map<String, String> configuration;
+    private final ProductConfiguration configuration;
     private final BigDecimal unitPrice;
 
-    public CartItem(Product product, int quantity, Map<String, String> configuration, BigDecimal unitPrice, String productName) {
+    public CartItem(Product product, int quantity, ProductConfiguration configuration, BigDecimal unitPrice, String productName) {
         if (product == null) {
             throw new IllegalArgumentException("Product cannot be null.");
         }
@@ -34,7 +30,7 @@ public class CartItem {
         this.product = product;
         this.productName = productName;
         this.quantity = quantity;
-        this.configuration = Collections.unmodifiableMap(new TreeMap<>(configuration));
+        this.configuration = configuration;
         this.unitPrice = unitPrice;
     }
 
@@ -48,7 +44,7 @@ public class CartItem {
         );
     }
 
-    public CartItem(Product product, int quantity, Map<String, String> configuration, BigDecimal unitPrice) {
+    public CartItem(Product product, int quantity, ProductConfiguration configuration, BigDecimal unitPrice) {
         this(product, quantity, configuration, unitPrice, product == null ? null : product.getName());
     }
 
@@ -60,13 +56,7 @@ public class CartItem {
     }
 
     public String getDescription() {
-        if (configuration.isEmpty()) {
-            return productName;
-        }
-        String options = configuration.entrySet().stream()
-                .map(entry -> entry.getKey() + ": " + entry.getValue())
-                .collect(Collectors.joining(", "));
-        return productName + " [" + options + "]";
+        return configuration.isEmpty() ? productName : productName + " [" + configuration.describe() + "]";
     }
 
     public BigDecimal getTotalPrice() {
