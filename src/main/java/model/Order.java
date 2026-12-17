@@ -19,7 +19,7 @@ public class Order {
     private final List<CartItem> items;
     private final BigDecimal totalAmount;
     private final LocalDateTime orderDate;
-    private OrderStatus status;
+    private volatile OrderStatus status;
 
     public Order(long id, Customer customer, List<CartItem> items, BigDecimal totalAmount) {
         if(id<=0){
@@ -51,14 +51,14 @@ public class Order {
         this.status = OrderStatus.NEW;
     }
 
-    public void markAsProcessed() {
+    public synchronized void markAsProcessed() {
         if (this.status != OrderStatus.NEW) {
             throw new IllegalStateException("Only NEW orders can be processed.");
         }
         this.status = OrderStatus.PROCESSED;
     }
 
-    public void markAsNew() {
+    public synchronized void markAsNew() {
         if (this.status != OrderStatus.PROCESSED) {
             throw new IllegalStateException("Only PROCESSED orders can be reset to NEW.");
         }

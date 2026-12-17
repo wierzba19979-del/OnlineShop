@@ -59,7 +59,7 @@ class ShopConsoleCLITest {
             @Override public List<String> findAllRawRecords() { return List.of(); }
             @Override public long nextOrderId() { return 1; }
         };
-        ShopConsoleCLI cli = new ShopConsoleCLI(productManager, new OrderProcessor(noOrders, productManager),
+        ShopConsoleCLI cli = new ShopConsoleCLI(productManager, new OrderProcessor(noOrders, productManager, Runnable::run),
                 new InvoiceGenerator(), scanner, new ProductConfigurator(scanner, optionManager));
         cli.start();
         return captured.toString();
