@@ -1,4 +1,8 @@
 import cli.ProductConfigurator;
+import discount.CategoryPromotionPolicy;
+import discount.DiscountService;
+import discount.OrderValueDiscountPolicy;
+import discount.QuantityDiscountPolicy;
 import model.Computer;
 import model.Electronics;
 import model.Smartphone;
@@ -54,8 +58,12 @@ public class Main {
             ConfigOptionManager optionManager = new ConfigOptionManager(
                     new YamlConfigOptionRepository(Path.of("options.yml"), "/options.yml"));
             ProductConfigurator productConfigurator = new ProductConfigurator(scanner, optionManager);
+            DiscountService discountService = new DiscountService(List.of(
+                    new QuantityDiscountPolicy(3, 10),
+                    new OrderValueDiscountPolicy(new BigDecimal("5000"), 5),
+                    new CategoryPromotionPolicy(Electronics.class, 10)), 30);
             ShopConsoleCLI consoleUI = new ShopConsoleCLI(
-                    productManager, orderProcessor, invoiceGenerator, scanner, productConfigurator);
+                    productManager, orderProcessor, invoiceGenerator, scanner, productConfigurator, discountService);
             consoleUI.start();
         } finally {
             executor.shutdown();

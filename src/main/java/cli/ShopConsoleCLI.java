@@ -1,5 +1,6 @@
 package cli;
 
+import discount.DiscountService;
 import exception.*;
 import lombok.RequiredArgsConstructor;
 import model.*;
@@ -7,6 +8,7 @@ import service.InvoiceGenerator;
 import service.OrderProcessor;
 import service.ProductManager;
 
+import java.math.BigDecimal;
 import java.util.*;
 import java.util.concurrent.CompletionException;
 
@@ -18,6 +20,7 @@ public class ShopConsoleCLI {
     private final Scanner scanner;
     private final ProductConfigurator productConfigurator;
     private final Cart cart = new Cart();
+    private final DiscountService discountService;
 
     public void start() {
         boolean running = true;
@@ -139,7 +142,8 @@ public class ShopConsoleCLI {
             return;
         }
         Customer customer = readCustomer();
-        Order order = cart.placeOrder(orderProcessor.nextOrderId(), customer);
+        List<Discount> discounts = discountService.evaluate(cart.getItems());
+        Order order = cart.placeOrder(orderProcessor.nextOrderId(), customer, discounts);
         try {
             orderProcessor.processAsync(order).join();
         } catch (CompletionException e) {
@@ -197,6 +201,14 @@ public class ShopConsoleCLI {
                 item.getUnitPrice(),
                 item.getTotalPrice()
         ));
-        System.out.println("Total: " + cart.calculateTotal() + " PLN\n");
+        List<Discount> discounts = discountService.evaluate(cart.getItems());
+        BigDecimal discountsTotal = discounts.stream()
+                .map(Discount::amount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (!discounts.isEmpty()) {
+            System.out.println("Subtotal: " + cart.calculateTotal() + " PLN");
+            discounts.forEach(d -> System.out.println("Discount: " + d.description() + " -" + d.amount() + " PLN"));
+        }
+        System.out.println("Total: " + cart.calculateTotal().subtract(discountsTotal) + " PLN\n");
     }
 }
