@@ -5,7 +5,6 @@ import exception.*;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 public class Cart {
@@ -101,9 +100,16 @@ public class Cart {
     }
 
     public Order placeOrder(long orderId, Customer customer) {
+        return placeOrder(orderId, customer, List.of());
+    }
+
+    public Order placeOrder(long orderId, Customer customer, List<Discount> discounts) {
         if (items.isEmpty()) {
             throw OrderProcessingException.emptyCart();
         }
-        return new Order(orderId, customer, items, calculateTotal());
+        BigDecimal discountsTotal = discounts.stream()
+                .map(Discount::amount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new Order(orderId, customer, items, discounts, calculateTotal().subtract(discountsTotal));
     }
 }

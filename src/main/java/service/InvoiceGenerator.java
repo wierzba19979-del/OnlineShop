@@ -1,6 +1,7 @@
 package service;
 
 import model.CartItem;
+import model.Discount;
 import model.Order;
 
 import java.time.format.DateTimeFormatter;
@@ -33,6 +34,13 @@ public class InvoiceGenerator {
                     item.getTotalPrice()));
         }
         invoice.append("-----------------------------------------\n");
+        if (!order.getDiscounts().isEmpty()) {
+            invoice.append("Subtotal:     ").append(order.getSubtotal()).append(" PLN\n");
+            for (Discount discount : order.getDiscounts()) {
+                invoice.append(String.format("%s: -%s PLN%n", discount.description(), discount.amount()));
+            }
+            invoice.append("-----------------------------------------\n");
+        }
         invoice.append("TOTAL AMOUNT: ").append(order.getTotalAmount()).append(" PLN\n");
         invoice.append("=========================================\n");
         return invoice.toString();
