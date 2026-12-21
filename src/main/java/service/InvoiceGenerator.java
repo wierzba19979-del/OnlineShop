@@ -4,10 +4,27 @@ import model.CartItem;
 import model.Discount;
 import model.Order;
 
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 public class InvoiceGenerator {
-    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final DateTimeFormatter DATE_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss z", Locale.ENGLISH);
+
+    private final ZoneId displayZone;
+
+    public InvoiceGenerator() {
+        this(ZoneId.of("Europe/Warsaw"));
+    }
+
+    /** Orders are stored in UTC; {@code displayZone} only decides how the date is shown on the invoice. */
+    public InvoiceGenerator(ZoneId displayZone) {
+        if (displayZone == null) {
+            throw new IllegalArgumentException("Display zone cannot be null.");
+        }
+        this.displayZone = displayZone;
+    }
 
     public String generate(Order order) {
         if (order == null) {
@@ -18,7 +35,7 @@ public class InvoiceGenerator {
         invoice.append("                 INVOICE                 \n");
         invoice.append("=========================================\n");
         invoice.append("Order ID:    #").append(order.getId()).append("\n");
-        invoice.append("Date:        ").append(order.getOrderDate().format(DATE_FORMATTER)).append("\n");
+        invoice.append("Date:        ").append(order.getOrderDate().atZone(displayZone).format(DATE_FORMATTER)).append("\n");
         invoice.append("Status:      ").append(order.getStatus()).append("\n");
         invoice.append("-----------------------------------------\n");
         invoice.append("Customer:    ").append(order.getCustomer().getFullName()).append("\n");

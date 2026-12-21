@@ -3,12 +3,25 @@ package model;
 import exception.*;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 public class Cart {
     private final List<CartItem> items = new ArrayList<>();
+    private final Clock clock;
+
+    public Cart() {
+        this(Clock.systemUTC());
+    }
+
+    public Cart(Clock clock) {
+        if (clock == null) {
+            throw new IllegalArgumentException("Clock cannot be null.");
+        }
+        this.clock = clock;
+    }
 
     /** Fails if the stock cannot cover {@code quantity} more pieces on top of what the cart already holds. */
     public void ensureAvailable(Product product, int quantity) {
@@ -110,6 +123,7 @@ public class Cart {
         BigDecimal discountsTotal = discounts.stream()
                 .map(Discount::amount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        return new Order(orderId, customer, items, discounts, calculateTotal().subtract(discountsTotal));
+        return new Order(orderId, customer, items, discounts,
+                calculateTotal().subtract(discountsTotal), clock.instant());
     }
 }
