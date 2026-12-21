@@ -4,21 +4,19 @@ import lombok.Getter;
 import lombok.ToString;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 @Getter
 @ToString
 public class Order {
-    public static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-
     private final long id;
     private final Customer customer;
     private final List<CartItem> items;
     private final List<Discount> discounts;
     private final BigDecimal totalAmount;
-    private final LocalDateTime orderDate;
+    private final Instant orderDate;
     private volatile OrderStatus status;
 
     public Order(long id, Customer customer, List<CartItem> items, BigDecimal totalAmount) {
@@ -26,6 +24,14 @@ public class Order {
     }
 
     public Order(long id, Customer customer, List<CartItem> items, List<Discount> discounts, BigDecimal totalAmount) {
+        this(id, customer, items, discounts, totalAmount, Instant.now());
+    }
+
+    public Order(long id, Customer customer, List<CartItem> items, List<Discount> discounts,
+                 BigDecimal totalAmount, Instant orderDate) {
+        if (orderDate == null) {
+            throw new IllegalArgumentException("Order date cannot be null.");
+        }
         if(id<=0){
             throw new IllegalArgumentException("Order id must be positive");
         }
@@ -52,7 +58,7 @@ public class Order {
         }
         BigDecimal calculatedTotal = itemsTotal.subtract(discountsTotal);
         if (calculatedTotal.compareTo(totalAmount) != 0) {
-            throw new IllegalArgumentException("Order total does not match items total.");
+            throw new IllegalArgumentException("Order total does not match items total minus discounts..");
         }
         this.id = id;
         this.customer = customer;
@@ -61,7 +67,7 @@ public class Order {
                 .toList();
         this.discounts = List.copyOf(discounts);
         this.totalAmount = totalAmount;
-        this.orderDate = LocalDateTime.now();
+        this.orderDate = orderDate;
         this.status = OrderStatus.NEW;
     }
 
@@ -79,10 +85,10 @@ public class Order {
         this.status = OrderStatus.NEW;
     }
 
+    /** Order date in UTC, ISO-8601, to the second (e.g. 2026-12-18T10:12:34Z). */
     public String getFormattedOrderDate() {
-        return orderDate.format(DATE_FORMATTER);
+        return orderDate.truncatedTo(ChronoUnit.SECONDS).toString();
     }
-
     /** Value of the items before discounts. */
     public BigDecimal getSubtotal() {
         return items.stream().map(CartItem::getTotalPrice).reduce(BigDecimal.ZERO, BigDecimal::add);

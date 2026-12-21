@@ -12,6 +12,7 @@ import cli.ShopConsoleCLI;
 
 import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Scanner;
 import java.util.concurrent.ExecutorService;
@@ -24,7 +25,7 @@ public class Main {
                 new SmartphoneService(new SmartphoneRepository()),
                 new ElectronicsService(new ElectronicsRepository())
         ));
-        InvoiceGenerator invoiceGenerator = new InvoiceGenerator();
+        InvoiceGenerator invoiceGenerator = new InvoiceGenerator(ZoneId.of("Europe/Warsaw"));
         OrderRepository orderRepository = new FileOrderRepository("orders.txt");
 
         ExecutorService executor = Executors.newFixedThreadPool(4);
