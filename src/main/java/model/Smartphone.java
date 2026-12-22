@@ -5,6 +5,7 @@ import lombok.experimental.SuperBuilder;
 
 import java.util.List;
 
+/** A smartphone. The customer chooses a color and a battery, and any number of accessories. */
 @SuperBuilder
 @ToString(callSuper = true)
 public class Smartphone extends Product {

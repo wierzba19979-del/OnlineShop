@@ -1,5 +1,6 @@
 package exception;
 
+/** The order cannot be placed or processed (no cart items, wrong status, missing order). Created through the factory methods. */
 public class OrderProcessingException extends ShopException {
     private static final String NULL_ORDER_MESSAGE = "Order cannot be null.";
     private static final String EMPTY_CART_MESSAGE = "Cannot place order: shopping cart is empty.";

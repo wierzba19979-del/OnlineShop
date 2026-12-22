@@ -5,6 +5,7 @@ import lombok.experimental.SuperBuilder;
 
 import java.util.List;
 
+/** A computer. The customer chooses one processor and one amount of RAM. */
 @SuperBuilder
 @ToString(callSuper = true)
 public class Computer extends Product {
