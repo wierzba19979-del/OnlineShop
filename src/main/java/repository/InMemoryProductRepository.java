@@ -10,6 +10,11 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
+/**
+ * Thread-safe in-memory {@link ProductRepository}: a concurrent map and an atomic id counter.
+ *
+ * @param <T> product type
+ */
 public class InMemoryProductRepository<T extends Product> implements ProductRepository<T> {
     private final Class<T> productType;
     private final Map<Long, T> products = new ConcurrentHashMap<>();

@@ -12,6 +12,12 @@ import java.math.BigDecimal;
 import java.util.*;
 import java.util.concurrent.CompletionException;
 
+/**
+ * Console user interface of the shop: browse products, fill the cart and place an order.
+ * <p>
+ * Business errors ({@link exception.ShopException}) and bad input are caught in {@link #start()} and printed;
+ * the loop goes on. Order processing runs asynchronously, but the UI waits for the result.
+ */
 @RequiredArgsConstructor
 public class ShopConsoleCLI {
     private final ProductManager productManager;
@@ -22,6 +28,7 @@ public class ShopConsoleCLI {
     private final Cart cart = new Cart();
     private final DiscountService discountService;
 
+    /** Runs the main menu until the user chooses exit or the input is closed. */
     public void start() {
         boolean running = true;
         System.out.println("Welcome to the Online Electronics Shop!");

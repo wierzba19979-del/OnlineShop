@@ -8,6 +8,13 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
+/**
+ * A placed order: a snapshot of the cart lines, the customer, the discounts and the amount to pay.
+ * <p>
+ * The order moves from {@link OrderStatus#NEW} to {@link OrderStatus#PROCESSED} when it is processed. The status
+ * can be read and changed from several threads, so the transitions are {@code synchronized}.
+ * The order date is a UTC moment ({@link Instant}); the time zone is chosen only when the date is shown.
+ */
 @Getter
 @ToString
 public class Order {
@@ -15,6 +22,7 @@ public class Order {
     private final Customer customer;
     private final List<CartItem> items;
     private final List<Discount> discounts;
+    /** Amount to pay: value of the items minus all discounts. */
     private final BigDecimal totalAmount;
     private final Instant orderDate;
     private volatile OrderStatus status;
@@ -27,6 +35,17 @@ public class Order {
         this(id, customer, items, discounts, totalAmount, Instant.now());
     }
 
+    /**
+     * Creates an order and checks that the amount to pay equals the items total minus the discounts.
+     *
+     * @param id          order id, must be positive
+     * @param customer    who ordered
+     * @param items       order lines, not empty; they are copied
+     * @param discounts   discounts granted; their sum cannot exceed the items total
+     * @param totalAmount amount to pay
+     * @param orderDate   moment the order was placed
+     * @throws IllegalArgumentException if any argument is missing or the amounts do not add up
+     */
     public Order(long id, Customer customer, List<CartItem> items, List<Discount> discounts,
                  BigDecimal totalAmount, Instant orderDate) {
         if (orderDate == null) {
@@ -71,6 +90,11 @@ public class Order {
         this.status = OrderStatus.NEW;
     }
 
+    /**
+     * Marks a new order as processed.
+     *
+     * @throws IllegalStateException if the order is not {@link OrderStatus#NEW}
+     */
     public synchronized void markAsProcessed() {
         if (this.status != OrderStatus.NEW) {
             throw new IllegalStateException("Only NEW orders can be processed.");
@@ -78,6 +102,11 @@ public class Order {
         this.status = OrderStatus.PROCESSED;
     }
 
+    /**
+     * Undoes {@link #markAsProcessed()}; used to roll back when saving the order fails.
+     *
+     * @throws IllegalStateException if the order is not {@link OrderStatus#PROCESSED}
+     */
     public synchronized void markAsNew() {
         if (this.status != OrderStatus.PROCESSED) {
             throw new IllegalStateException("Only PROCESSED orders can be reset to NEW.");

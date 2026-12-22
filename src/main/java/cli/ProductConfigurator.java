@@ -22,6 +22,10 @@ public class ProductConfigurator {
     private final Scanner scanner;
     private final ConfigOptionManager optionManager;
 
+    /**
+     * @param scanner       console input
+     * @param optionManager source of the available options
+     */
     public ProductConfigurator(Scanner scanner, ConfigOptionManager optionManager) {
         this.scanner = scanner;
         this.optionManager = optionManager;
@@ -39,7 +43,7 @@ public class ProductConfigurator {
             List<ConfigOption> available = optionManager.getOptions(group);
             if (available.isEmpty() && !group.multiple()) {
                 throw new ConfigurationException("No options available for '" + group.name()
-                        + "'. Add some in the options menu first.");
+                        + "'. Add some to the options file and restart the shop.");
             }
             choices.put(group, group.multiple() ? chooseMany(group, available) : List.of(chooseOne(group, available)));
         }

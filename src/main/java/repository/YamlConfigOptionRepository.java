@@ -107,11 +107,22 @@ public class YamlConfigOptionRepository implements ConfigOptionRepository {
             }
             Map<String, List<ConfigOption>> loaded = mapper.readValue(filePath.toFile(), FILE_CONTENT);
             if (loaded != null) {
-                loaded.forEach((group, list) -> options.put(group, new ArrayList<>(list)));
+                loaded.forEach((group, list) -> options.put(group, readGroup(group, list)));
             }
         } catch (IOException | IllegalArgumentException e) {
             throw new ConfigurationException("Invalid options file " + filePath + ": " + e.getMessage(), e);
         }
+    }
+
+    /** A group without any entries is read by the YAML parser as {@code null}; it is treated as an empty group. */
+    private static List<ConfigOption> readGroup(String group, List<ConfigOption> list) {
+        if (list == null) {
+            return new ArrayList<>();
+        }
+        if (list.contains(null)) {
+            throw new IllegalArgumentException("Empty entry in group '" + group + "'.");
+        }
+        return new ArrayList<>(list);
     }
 
     private void save() {

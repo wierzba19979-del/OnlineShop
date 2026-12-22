@@ -21,6 +21,11 @@ public record ProductConfiguration(Map<String, List<ConfigOption>> selections) {
         selections = Collections.unmodifiableMap(copy);
     }
 
+    /**
+     * Sum of the prices of all chosen options; added to the base price of the product.
+     *
+     * @return the surcharge, zero for an empty configuration
+     */
     public BigDecimal extraPrice() {
         return selections.values().stream()
                 .flatMap(List::stream)
@@ -28,6 +33,12 @@ public record ProductConfiguration(Map<String, List<ConfigOption>> selections) {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    /**
+     * Human-readable summary, e.g. {@code Processor: Intel Core i7, RAM: 16 GB}.
+     * Several options in one group are joined with {@code +}; an empty group is shown as {@code none}.
+     *
+     * @return the description
+     */
     public String describe() {
         return selections.entrySet().stream()
                 .map(entry -> entry.getKey() + ": " + (entry.getValue().isEmpty()
@@ -36,10 +47,16 @@ public record ProductConfiguration(Map<String, List<ConfigOption>> selections) {
                 .collect(Collectors.joining(", "));
     }
 
+    /**
+     * Configuration of a product that has nothing to configure.
+     *
+     * @return an empty configuration
+     */
     public static ProductConfiguration none() {
         return new ProductConfiguration(Map.of());
     }
 
+    /** @return {@code true} if no option group is part of this configuration */
     public boolean isEmpty() {
         return selections.isEmpty();
     }

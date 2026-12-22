@@ -2,6 +2,7 @@ package repository;
 
 import model.CartItem;
 import model.Customer;
+import model.Discount;
 import model.Electronics;
 import model.Order;
 import model.ProductConfiguration;
@@ -95,5 +96,27 @@ class FileOrderRepositoryTest {
     @Test
     void orderIdMustBePositive() {
         assertThrows(IllegalArgumentException.class, () -> order(0L, "Jan"));
+    }
+
+    @Test
+    void recordHasCleanProductNameOnceAndListsDiscounts() throws IOException {
+        Path file = newTempFile();
+        try {
+            Electronics product = Electronics.builder().id(1L).name("Cable | 2m\nUSB")
+                    .price(new BigDecimal("100.00")).availableQuantity(5).build();
+            Order order = new Order(1L, new Customer("Jan", "jan@example.com", "ul. Testowa 1"),
+                    List.of(new CartItem(product, 1, ProductConfiguration.none(), new BigDecimal("100.00"))),
+                    List.of(new Discount("Promotion 10%", new BigDecimal("10.00"))),
+                    new BigDecimal("90.00"));
+            FileOrderRepository repository = new FileOrderRepository(file.toString());
+            repository.save(order);
+
+            List<String> records = repository.findAllRawRecords();
+            assertEquals(1, records.size());
+            assertTrue(records.get(0).contains("Items: [Cable / 2m USB | Quantity: 1 |"), records.get(0));
+            assertTrue(records.get(0).contains("| Discounts: [Promotion 10%: -10.00 PLN] | Total: 90.00 PLN"), records.get(0));
+        } finally {
+            Files.deleteIfExists(file);
+        }
     }
 }

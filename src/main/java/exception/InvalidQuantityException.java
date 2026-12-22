@@ -1,5 +1,6 @@
 package exception;
 
+/** Quantity is zero or negative. */
 public class InvalidQuantityException extends ShopException {
     private static final String DEFAULT_MESSAGE = "Quantity must be greater than zero.";
     private static final String PROVIDED_MESSAGE = "Invalid quantity: %d. Quantity must be greater than zero.";

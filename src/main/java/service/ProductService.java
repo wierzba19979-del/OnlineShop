@@ -8,6 +8,12 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Business rules for one product type: validates data, assigns ids and keeps the stock consistent.
+ * The data itself lives in a {@link ProductRepository}.
+ *
+ * @param <T> product type handled by the service
+ */
 public abstract class ProductService<T extends Product> {
     private final ProductRepository<T> repository;
 
@@ -19,6 +25,12 @@ public abstract class ProductService<T extends Product> {
         return repository.getProductType();
     }
 
+    /**
+     * Validates the product, assigns the next id of this type and saves it.
+     *
+     * @param product product without an id
+     * @throws IllegalArgumentException if the product is {@code null}, already has an id or has invalid data
+     */
     public void addProduct(T product) {
         if (product == null) {
             throw new IllegalArgumentException("Product cannot be null.");
@@ -31,12 +43,19 @@ public abstract class ProductService<T extends Product> {
         repository.save(product);
     }
 
+    /** @throws ProductNotFoundException if there is no product with this id */
     public void removeProduct(long id) {
         if (!repository.deleteById(id)) {
             throw new ProductNotFoundException(id);
         }
     }
 
+    /**
+     * Changes name, price and stock of a product.
+     *
+     * @throws ProductNotFoundException if there is no product with this id
+     * @throws IllegalArgumentException if a new value is invalid
+     */
     public void updateProduct(long id, String newName, BigDecimal newPrice, int newQuantity) {
         validateCommonFields(newName, newPrice, newQuantity);
         T product = repository.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
@@ -54,12 +73,19 @@ public abstract class ProductService<T extends Product> {
         return repository.findAll();
     }
 
+    /**
+     * Takes {@code quantity} pieces out of the stock.
+     *
+     * @throws ProductNotFoundException if there is no such product
+     * @throws exception.OutOfStockException if the stock is too small
+     */
     public void reserve(long productId, int quantity) {
         T product = repository.findById(productId).orElseThrow(() -> new ProductNotFoundException(productId));
         product.decreaseStock(quantity);
         repository.save(product);
     }
 
+    /** Puts {@code quantity} pieces back; does nothing if the product has been removed meanwhile. */
     public void release(long productId, int quantity) {
         repository.findById(productId).ifPresent(product -> {
             product.increaseStock(quantity);
@@ -67,6 +93,7 @@ public abstract class ProductService<T extends Product> {
         });
     }
 
+    /** Validation of a new product. Subclasses can override it to add rules of their own type. */
     protected void validate(T product) {
         validateCommonFields(product.getName(), product.getPrice(), product.getAvailableQuantity());
     }
