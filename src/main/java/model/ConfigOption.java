@@ -3,7 +3,7 @@ package model;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-/** One selectable option, e.g. a processor, a RAM size or a color. Plain data - not an enum, so it can change at runtime. */
+/** One selectable option, e.g. a processor, a RAM size or a color. Plain data - not an enum, so options can be read from a file. */
 public record ConfigOption(String name, BigDecimal price) {
 
     public ConfigOption {

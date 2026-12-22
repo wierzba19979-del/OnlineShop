@@ -9,7 +9,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,7 +19,7 @@ import java.util.Map;
  * <p>
  * When the file does not exist yet, it is created from a default file shipped inside the application
  * (a classpath resource). From then on the external file is the single source of truth, so options
- * can be edited by hand (restart to reload) or through the application without rebuilding it.
+ * can be edited by hand without rebuilding the application. The file is read once, at start-up.
  */
 public class YamlConfigOptionRepository implements ConfigOptionRepository {
     private static final TypeReference<LinkedHashMap<String, List<ConfigOption>>> FILE_CONTENT =
@@ -42,49 +41,8 @@ public class YamlConfigOptionRepository implements ConfigOptionRepository {
     }
 
     @Override
-    public synchronized List<ConfigOption> findByGroup(String groupName) {
+    public List<ConfigOption> findByGroup(String groupName) {
         return List.copyOf(options.getOrDefault(groupName, List.of()));
-    }
-
-    @Override
-    public synchronized boolean add(String groupName, ConfigOption option) {
-        List<ConfigOption> group = options.computeIfAbsent(groupName, key -> new ArrayList<>());
-        if (group.stream().anyMatch(existing -> existing.name().equalsIgnoreCase(option.name()))) {
-            return false;
-        }
-        group.add(option);
-        try {
-            save();
-        } catch (ConfigurationException e) {
-            group.remove(option);
-            throw e;
-        }
-        return true;
-    }
-
-    @Override
-    public synchronized boolean remove(String groupName, String optionName) {
-        List<ConfigOption> group = options.get(groupName);
-        if (group == null) {
-            return false;
-        }
-        List<ConfigOption> backup = List.copyOf(group);
-        if (!group.removeIf(existing -> existing.name().equalsIgnoreCase(optionName.trim()))) {
-            return false;
-        }
-        try {
-            save();
-        } catch (ConfigurationException e) {
-            group.clear();
-            group.addAll(backup);
-            throw e;
-        }
-        return true;
-    }
-
-    @Override
-    public synchronized boolean isEmpty() {
-        return options.values().stream().allMatch(List::isEmpty);
     }
 
     private void createFromDefaultsIfMissing(String defaultResource) {
@@ -123,15 +81,5 @@ public class YamlConfigOptionRepository implements ConfigOptionRepository {
             throw new IllegalArgumentException("Empty entry in group '" + group + "'.");
         }
         return new ArrayList<>(list);
-    }
-
-    private void save() {
-        Path temporary = filePath.resolveSibling(filePath.getFileName() + ".tmp");
-        try {
-            mapper.writeValue(temporary.toFile(), options);
-            Files.move(temporary, filePath, StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
-            throw new ConfigurationException("Failed to save options file " + filePath, e);
-        }
     }
 }

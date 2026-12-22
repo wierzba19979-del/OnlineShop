@@ -36,7 +36,6 @@ class YamlConfigOptionRepositoryTest {
         YamlConfigOptionRepository repository = open();
 
         assertTrue(Files.exists(file));
-        assertFalse(repository.isEmpty());
         List<ConfigOption> processors = repository.findByGroup("Processor");
         assertEquals(3, processors.size());
         assertEquals(option("Intel Core i5", "0"), processors.get(0));
@@ -53,64 +52,11 @@ class YamlConfigOptionRepositoryTest {
     }
 
     @Test
-    void addedOptionSurvivesRestart() {
-        open().add("Processor", option("Ryzen 9", "1800"));
+    void editedFileIsUsedAfterRestart() throws IOException {
+        open();
+        Files.writeString(file, "Processor:\n  - { name: \"AMD Ryzen 9\", price: 1800 }\n");
 
-        List<ConfigOption> afterRestart = open().findByGroup("Processor");
-
-        assertTrue(afterRestart.contains(option("Ryzen 9", "1800")));
-        assertEquals(4, afterRestart.size());
-    }
-
-    @Test
-    void removedOptionStaysRemovedAfterRestart() {
-        assertTrue(open().remove("Processor", "intel core i9"));
-
-        List<ConfigOption> afterRestart = open().findByGroup("Processor");
-
-        assertEquals(2, afterRestart.size());
-        assertFalse(afterRestart.contains(option("Intel Core i9", "2000")));
-    }
-
-    @Test
-    void duplicateNameInTheSameGroupIsRejectedIgnoringCase() {
-        YamlConfigOptionRepository repository = open();
-
-        assertFalse(repository.add("Processor", option("INTEL CORE I5", "1")));
-
-        assertEquals(3, repository.findByGroup("Processor").size());
-    }
-
-    @Test
-    void sameNameInAnotherGroupIsAllowed() {
-        YamlConfigOptionRepository repository = open();
-
-        assertTrue(repository.add("RAM", option("Intel Core i5", "1")));
-    }
-
-    @Test
-    void addingToUnknownGroupCreatesIt() {
-        YamlConfigOptionRepository repository = open();
-
-        assertTrue(repository.add("Warranty", option("3 years", "199")));
-
-        assertEquals(List.of(option("3 years", "199")), open().findByGroup("Warranty"));
-    }
-
-    @Test
-    void removingMissingOptionOrGroupReturnsFalse() {
-        YamlConfigOptionRepository repository = open();
-
-        assertFalse(repository.remove("Processor", "Pentium"));
-        assertFalse(repository.remove("Nope", "x"));
-    }
-
-    @Test
-    void namesWithSpecialCharactersSurviveRoundTrip() {
-        String tricky = "Case; \"pro\" #1: {a, b} | x";
-        open().add("Accessories", option(tricky, "10"));
-
-        assertTrue(open().findByGroup("Accessories").contains(option(tricky, "10")));
+        assertEquals(List.of(option("AMD Ryzen 9", "1800")), open().findByGroup("Processor"));
     }
 
     @Test
@@ -132,17 +78,15 @@ class YamlConfigOptionRepositoryTest {
     void emptyFileMeansNoOptions() throws IOException {
         Files.writeString(file, "");
 
-        assertTrue(open().isEmpty());
+        assertTrue(open().findByGroup("Processor").isEmpty());
     }
 
     @Test
-    void missingDefaultsAndMissingFileGiveEmptyRepositoryAndFileIsCreatedOnFirstChange() {
+    void missingDefaultsAndMissingFileGiveEmptyRepository() {
         YamlConfigOptionRepository repository = new YamlConfigOptionRepository(file, "/no-such-defaults.yml");
 
-        assertTrue(repository.isEmpty());
+        assertTrue(repository.findByGroup("Processor").isEmpty());
         assertFalse(Files.exists(file));
-        repository.add("Processor", option("CPU", "1"));
-        assertTrue(Files.exists(file));
     }
 
     @Test
@@ -150,18 +94,6 @@ class YamlConfigOptionRepositoryTest {
         List<ConfigOption> found = open().findByGroup("Processor");
 
         assertThrows(UnsupportedOperationException.class, () -> found.add(option("x", "1")));
-    }
-
-    @Test
-    void failedSaveLeavesTheRepositoryUnchanged() throws IOException {
-        YamlConfigOptionRepository repository = open();
-        Files.createDirectory(file.resolveSibling("options.yml.tmp"));
-
-        assertThrows(ConfigurationException.class, () -> repository.add("Processor", option("Ryzen", "1")));
-        assertThrows(ConfigurationException.class, () -> repository.remove("Processor", "Intel Core i5"));
-
-        assertEquals(3, repository.findByGroup("Processor").size());
-        assertEquals(option("Intel Core i5", "0"), repository.findByGroup("Processor").get(0));
     }
 
     @Test
