@@ -1,0 +1,24 @@
+# Default configuration options. On first start this file is copied next to the application
+# (options.yml); from then on edit that copy and restart the shop. Prices are extra PLN.
+Processor:
+  - { name: "Intel Core i5", price: 0 }
+  - { name: "Intel Core i7", price: 400 }
+  - { name: "Intel Core i9", price: 2000}
+RAM:
+  - { name: "16 GB", price: 0 }
+  - { name: "32 GB", price: 300 }
+  - { name: "64 GB", price: 800 }
+Color:
+  - { name: "Midnight Black", price: 0 }
+  - { name: "Starlight Silver", price: 0 }
+  - { name: "Pacific Blue", price: 0 }
+  - { name: "Desert Gold", price: 0 }
+Battery:
+  - { name: "4000 mAh", price: 0 }
+  - { name: "5000 mAh", price: 150 }
+  - { name: "6000 mAh", price: 300 }
+Accessories:
+  - { name: "Protective Case", price: 50 }
+  - { name: "Tempered Glass Screen Protector", price: 40 }
+  - { name: "65W Fast Charger", price: 120 }
+  - { name: "Wireless Earbuds", price: 250 }
